@@ -1,15 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import MobileNav from '../components/MobileNav';
 import { useNavigate } from 'react-router-dom';
-import { 
-  HomeIcon,
-  PlayIcon,
-  ClockIcon,
-  ChartBarIcon,
-  Cog6ToothIcon,
-  BriefcaseIcon,
-  ArrowRightOnRectangleIcon,
+import {
   UserCircleIcon,
   EnvelopeIcon,
   KeyIcon,
@@ -18,13 +10,53 @@ import {
   EyeIcon,
   EyeSlashIcon,
   PencilIcon,
-  UserGroupIcon,
-  MicrophoneIcon,
-  DocumentTextIcon,
   ShieldCheckIcon
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
+import { statusClasses } from '../constants/theme';
+
+const EASE = [0.22, 1, 0.36, 1];
+
+const fadeUp = (delay = 0) => ({
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.6, ease: EASE, delay },
+});
+
+// Password input with a key icon and a show/hide toggle.
+const PasswordField = ({ id, label, name, value, onChange, show, onToggle, placeholder, minLength, autoComplete }) => (
+  <div>
+    <label htmlFor={id} className="label">
+      {label}
+    </label>
+    <div className="relative">
+      <KeyIcon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-subtle" />
+      <input
+        id={id}
+        type={show ? 'text' : 'password'}
+        name={name}
+        value={value}
+        onChange={onChange}
+        required
+        minLength={minLength}
+        autoComplete={autoComplete}
+        className="input min-h-[44px] pl-10 pr-12"
+        placeholder={placeholder}
+      />
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-subtle transition-colors hover:text-foreground"
+      >
+        {show ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+      </button>
+    </div>
+  </div>
+);
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -32,13 +64,13 @@ const Profile = () => {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(null);
   const [error, setError] = useState(null);
-  
+
   // Profile form state
   const [profileData, setProfileData] = useState({
     name: '',
     email: ''
   });
-  
+
   // Password form state
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -48,35 +80,9 @@ const Profile = () => {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  
+
   // Edit mode
   const [isEditing, setIsEditing] = useState(false);
-  
-  // Get navigation items based on user role
-  const getNavigationItems = () => {
-    // Admin users see admin options
-    if (user?.role === 'admin') {
-      return [
-        { name: 'Analytics', icon: <ChartBarIcon className="h-5 w-5" />, path: '/admin' },
-        { name: 'Users', icon: <UserGroupIcon className="h-5 w-5" />, path: '/admin/users' },
-        { name: 'Interviews', icon: <DocumentTextIcon className="h-5 w-5" />, path: '/admin/interviews' },
-        { name: 'Job Roles', icon: <BriefcaseIcon className="h-5 w-5" />, path: '/admin/job-roles' },
-        { name: 'Vapi Settings', icon: <MicrophoneIcon className="h-5 w-5" />, path: '/admin/vapi-settings' },
-        { name: 'Profile', icon: <UserCircleIcon className="h-5 w-5" />, path: '/profile', active: true },
-      ];
-    }
-    
-    // Regular users see regular options
-    return [
-      { name: 'Dashboard', icon: <HomeIcon className="h-5 w-5" />, path: '/' },
-      { name: 'New Interview', icon: <PlayIcon className="h-5 w-5" />, path: '/interview-config' },
-      { name: 'History', icon: <ClockIcon className="h-5 w-5" />, path: '/history' },
-      { name: 'Reports', icon: <ChartBarIcon className="h-5 w-5" />, path: '/reports' },
-      { name: 'Profile', icon: <UserCircleIcon className="h-5 w-5" />, path: '/profile', active: true },
-    ];
-  };
-
-  const navigationItems = getNavigationItems();
 
   useEffect(() => {
     if (user) {
@@ -106,13 +112,13 @@ const Profile = () => {
     setLoading(true);
     setError(null);
     setSuccess(null);
-    
+
     try {
       const response = await api.put('/api/auth/update-profile', {
         name: profileData.name,
         email: profileData.email
       });
-      
+
       if (response.data.success) {
         setSuccess('Profile updated successfully!');
         updateUser(response.data.user);
@@ -129,29 +135,29 @@ const Profile = () => {
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
-    
+
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       setError('New passwords do not match');
       setTimeout(() => setError(null), 3000);
       return;
     }
-    
+
     if (passwordData.newPassword.length < 6) {
       setError('Password must be at least 6 characters');
       setTimeout(() => setError(null), 3000);
       return;
     }
-    
+
     setLoading(true);
     setError(null);
     setSuccess(null);
-    
+
     try {
       const response = await api.put('/api/auth/update-password', {
         currentPassword: passwordData.currentPassword,
         newPassword: passwordData.newPassword
       });
-      
+
       if (response.data.success) {
         setSuccess('Password updated successfully!');
         setPasswordData({
@@ -174,372 +180,289 @@ const Profile = () => {
     navigate('/login');
   };
 
+  // Display-only values for the summary card
+  const isAdmin = user?.role === 'admin';
+  const isGoogle = user?.authProvider === 'google';
+  const memberSince = user?.createdAt && !Number.isNaN(new Date(user.createdAt).getTime())
+    ? new Date(user.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
+    : null;
+
   return (
-    <div className="fixed inset-0 bg-[#0A0F1E] text-white flex overflow-hidden">
-      {/* Animated Background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
-      </div>
+    <AppShell onLogout={handleLogout}>
+      <motion.div {...fadeUp(0)}>
+        <PageHeader
+          eyebrow="Account"
+          title="Profile settings"
+          subtitle="Manage your account information and password"
+        />
+      </motion.div>
 
-      {/* Left Sidebar */}
-      <MobileNav
-        items={navigationItems}
-        user={user}
-        onLogout={handleLogout}
-        headerIcon={user?.role === 'admin' ? <ShieldCheckIcon className="h-6 w-6 text-white" /> : <BriefcaseIcon className="h-6 w-6 text-white" />}
-        headerTitle={user?.role === 'admin' ? 'Admin Portal' : 'AI Interview Pro'}
-      />
+      {/* Success/Error Messages */}
+      {success && (
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          role="status"
+          className="mb-6 flex items-center gap-2.5 rounded-xl border border-good/30 bg-good/[0.08] px-4 py-3 text-sm text-good"
+        >
+          <CheckCircleIcon className="h-5 w-5 shrink-0" />
+          <p>{success}</p>
+        </motion.div>
+      )}
 
-      <motion.aside
-        initial={{ x: -300 }}
-        animate={{ x: 0 }}
-        transition={{ duration: 0.5 }}
-        className="hidden md:flex w-64 border-r border-white/10 bg-white/5 backdrop-blur-xl flex-col relative z-10 flex-shrink-0"
-      >
-        <div className="p-6 border-b border-white/10">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg">
-              {user?.role === 'admin' ? (
-                <ShieldCheckIcon className="h-6 w-6 text-white" />
+      {error && (
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          role="alert"
+          className="mb-6 flex items-center gap-2.5 rounded-xl border border-coral/30 bg-coral/[0.08] px-4 py-3 text-sm text-coral"
+        >
+          <ExclamationTriangleIcon className="h-5 w-5 shrink-0" />
+          <p>{error}</p>
+        </motion.div>
+      )}
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+        {/* Summary */}
+        <motion.section {...fadeUp(0.06)} className="card overflow-hidden" aria-label="Account summary">
+          <div className="h-20 border-b border-line bg-accent/[0.06]" aria-hidden="true" />
+          <div className="-mt-10 flex flex-col items-center px-6 pb-6 text-center">
+            {user?.avatar ? (
+              <img
+                src={user.avatar}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="relative h-20 w-20 rounded-full object-cover ring-4 ring-surface"
+              />
+            ) : (
+              <span className="relative flex h-20 w-20 items-center justify-center rounded-full bg-surface-3 font-display text-3xl font-semibold text-accent ring-4 ring-surface">
+                <span className="absolute inset-0 rounded-full bg-accent/10 ring-1 ring-inset ring-accent/30" aria-hidden="true" />
+                <span className="relative">{user?.name?.charAt(0)?.toUpperCase() || 'U'}</span>
+              </span>
+            )}
+            <h2 className="mt-4 break-words font-display text-lg font-semibold leading-tight tracking-[-0.01em]">
+              {user?.name || 'User'}
+            </h2>
+            <p className="mt-1 break-all text-sm text-subtle">{user?.email || 'Not set'}</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {isAdmin ? (
+                <span className="badge-accent">
+                  <ShieldCheckIcon className="h-3.5 w-3.5" />
+                  Admin
+                </span>
               ) : (
-                <BriefcaseIcon className="h-6 w-6 text-white" />
+                <span className="badge-neutral">User</span>
+              )}
+              {user?.status && (
+                <span className={`${statusClasses(user.status).badge} capitalize`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${statusClasses(user.status).dot}`} />
+                  {user.status}
+                </span>
               )}
             </div>
-            <span className="text-xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-              {user?.role === 'admin' ? 'Admin Portal' : 'AI Interview Pro'}
-            </span>
           </div>
-        </div>
 
-        <nav className="flex-1 p-4 space-y-2">
-          {navigationItems.map((item, index) => (
-            <motion.button
-              key={item.name}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.1 }}
-              onClick={() => navigate(item.path)}
-              className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-300 ${
-                item.active
-                  ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg shadow-blue-500/20'
-                  : 'text-gray-400 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              {item.icon}
-              <span className="font-medium">{item.name}</span>
-            </motion.button>
-          ))}
-        </nav>
-
-        <div className="p-4 border-t border-white/10">
-          <div className="bg-white/5 rounded-xl p-4 mb-3">
-            <div className="flex items-center space-x-3 mb-3">
-              <div className="h-10 w-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-                <span className="text-white font-bold text-sm">
-                  {user?.name?.charAt(0) || 'U'}
-                </span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-white font-medium text-sm truncate">
-                  {user?.name || 'User'}
-                </p>
-                <p className="text-gray-400 text-xs truncate">
-                  {user?.email || 'user@example.com'}
-                </p>
-              </div>
-            </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center space-x-2 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300"
-            >
-              <ArrowRightOnRectangleIcon className="h-4 w-4" />
-              <span>Logout</span>
-            </motion.button>
-          </div>
-        </div>
-      </motion.aside>
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto relative z-10 pt-14 md:pt-0">
-        <div className="max-w-4xl mx-auto p-8">
-          {/* Header */}
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="mb-8"
-          >
-            <h1 className="text-3xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-              Profile Settings
-            </h1>
-            <p className="text-gray-400">Manage your account information and password</p>
-          </motion.div>
-
-          {/* Success/Error Messages */}
-          {success && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mb-6 p-4 bg-green-500/20 border border-green-500/50 rounded-xl flex items-center gap-3"
-            >
-              <CheckCircleIcon className="h-5 w-5 text-green-400" />
-              <p className="text-green-400">{success}</p>
-            </motion.div>
+          {/* The login response has no createdAt/authProvider, so only show rows we actually know. */}
+          {(memberSince || user?.authProvider) && (
+            <dl className="divide-y divide-line border-t border-line text-sm">
+              {memberSince && (
+                <div className="flex items-center justify-between gap-4 px-6 py-3.5">
+                  <dt className="text-subtle">Member since</dt>
+                  <dd className="text-right font-medium text-foreground">{memberSince}</dd>
+                </div>
+              )}
+              {user?.authProvider && (
+                <div className="flex items-center justify-between gap-4 px-6 py-3.5">
+                  <dt className="text-subtle">Signs in with</dt>
+                  <dd className="text-right font-medium text-foreground">{isGoogle ? 'Google' : 'Email and password'}</dd>
+                </div>
+              )}
+            </dl>
           )}
+        </motion.section>
 
-          {error && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mb-6 p-4 bg-red-500/20 border border-red-500/50 rounded-xl flex items-center gap-3"
-            >
-              <ExclamationTriangleIcon className="h-5 w-5 text-red-400" />
-              <p className="text-red-400">{error}</p>
-            </motion.div>
-          )}
-
+        <div className="space-y-6">
           {/* Profile Information Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 mb-8"
-          >
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-semibold flex items-center gap-2">
-                <UserCircleIcon className="h-6 w-6 text-blue-400" />
-                Profile Information
-              </h2>
+          <motion.section {...fadeUp(0.1)} className="card overflow-hidden">
+            <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+              <div className="min-w-0">
+                <h2 className="section-title">Profile information</h2>
+                <p className="mt-0.5 text-sm text-subtle">Your name and the email address you sign in with.</p>
+              </div>
               {!isEditing && (
-                <button
-                  onClick={() => setIsEditing(true)}
-                  className="px-4 py-2 bg-white/10 rounded-lg text-sm hover:bg-white/20 transition flex items-center gap-2"
-                >
+                <button onClick={() => setIsEditing(true)} className="btn-secondary btn-sm shrink-0">
                   <PencilIcon className="h-4 w-4" />
-                  Edit Profile
+                  Edit profile
                 </button>
               )}
             </div>
 
-            {isEditing ? (
-              <form onSubmit={handleUpdateProfile} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Full Name
-                  </label>
-                  <div className="relative">
-                    <UserCircleIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                    <input
-                      type="text"
-                      name="name"
-                      value={profileData.name}
-                      onChange={handleProfileChange}
-                      required
-                      className="w-full pl-12 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition"
-                      placeholder="Your name"
-                    />
-                  </div>
-                </div>
+            <div className="p-6">
+              {isEditing ? (
+                <form onSubmit={handleUpdateProfile} className="space-y-5">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="profile-name" className="label">
+                        Full name
+                      </label>
+                      <div className="relative">
+                        <UserCircleIcon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-subtle" />
+                        <input
+                          id="profile-name"
+                          type="text"
+                          name="name"
+                          value={profileData.name}
+                          onChange={handleProfileChange}
+                          required
+                          autoComplete="name"
+                          className="input min-h-[44px] pl-10"
+                          placeholder="Your name"
+                        />
+                      </div>
+                    </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Email Address
-                  </label>
-                  <div className="relative">
-                    <EnvelopeIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                    <input
-                      type="email"
-                      name="email"
-                      value={profileData.email}
-                      onChange={handleProfileChange}
-                      required
-                      className="w-full pl-12 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition"
-                      placeholder="your@email.com"
-                    />
+                    <div>
+                      <label htmlFor="profile-email" className="label">
+                        Email address
+                      </label>
+                      <div className="relative">
+                        <EnvelopeIcon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-subtle" />
+                        <input
+                          id="profile-email"
+                          type="email"
+                          name="email"
+                          value={profileData.email}
+                          onChange={handleProfileChange}
+                          required
+                          autoComplete="email"
+                          className="input min-h-[44px] pl-10"
+                          placeholder="your@email.com"
+                        />
+                      </div>
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex gap-3 pt-4">
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="px-6 py-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg text-white font-medium hover:opacity-90 transition disabled:opacity-50"
-                  >
-                    {loading ? 'Saving...' : 'Save Changes'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsEditing(false);
-                      setProfileData({
-                        name: user?.name || '',
-                        email: user?.email || ''
-                      });
-                    }}
-                    className="px-6 py-2 bg-white/10 rounded-lg text-white font-medium hover:bg-white/20 transition"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex items-center gap-4 p-4 bg-white/5 rounded-xl">
-                  <UserCircleIcon className="h-10 w-10 text-blue-400" />
-                  <div>
-                    <p className="text-sm text-gray-400">Full Name</p>
-                    <p className="text-white font-medium">{user?.name || 'Not set'}</p>
+                  <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row">
+                    <button type="submit" disabled={loading} className="btn-primary">
+                      {loading ? 'Saving...' : 'Save changes'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEditing(false);
+                        setProfileData({
+                          name: user?.name || '',
+                          email: user?.email || ''
+                        });
+                      }}
+                      className="btn-ghost"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="panel flex items-center gap-3 p-4">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                      <UserCircleIcon className="h-5 w-5" />
+                    </span>
+                    <dl className="min-w-0">
+                      <dt className="eyebrow">Full name</dt>
+                      <dd className="mt-1 break-words font-medium text-foreground">{user?.name || 'Not set'}</dd>
+                    </dl>
+                  </div>
+                  <div className="panel flex items-center gap-3 p-4">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                      <EnvelopeIcon className="h-5 w-5" />
+                    </span>
+                    <dl className="min-w-0">
+                      <dt className="eyebrow">Email address</dt>
+                      <dd className="mt-1 break-all font-medium text-foreground">
+                        {user?.email || 'Not set'}
+                      </dd>
+                    </dl>
                   </div>
                 </div>
-                <div className="flex items-center gap-4 p-4 bg-white/5 rounded-xl">
-                  <EnvelopeIcon className="h-10 w-10 text-blue-400" />
-                  <div>
-                    <p className="text-sm text-gray-400">Email Address</p>
-                    <p className="text-white font-medium">{user?.email || 'Not set'}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </motion.div>
+              )}
+            </div>
+          </motion.section>
 
           {/* Change Password Section - Only show for local auth users */}
           {user?.authProvider !== 'google' && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6"
-            >
-              <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                <KeyIcon className="h-6 w-6 text-green-400" />
-                Change Password
-              </h2>
+            <motion.section {...fadeUp(0.14)} className="card overflow-hidden">
+              <div className="border-b border-line px-6 py-4">
+                <h2 className="section-title">Change password</h2>
+                <p className="mt-0.5 text-sm text-subtle">Enter your current password, then choose a new one.</p>
+              </div>
 
-              <form onSubmit={handleUpdatePassword} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Current Password
-                  </label>
-                  <div className="relative">
-                    <KeyIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                    <input
-                      type={showCurrentPassword ? 'text' : 'password'}
-                      name="currentPassword"
-                      value={passwordData.currentPassword}
-                      onChange={handlePasswordChange}
-                      required
-                      className="w-full pl-12 pr-12 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition"
-                      placeholder="Enter current password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-white transition"
-                    >
-                      {showCurrentPassword ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
-                    </button>
-                  </div>
+              <form onSubmit={handleUpdatePassword} className="space-y-5 p-6">
+                <PasswordField
+                  id="current-password"
+                  label="Current password"
+                  name="currentPassword"
+                  value={passwordData.currentPassword}
+                  onChange={handlePasswordChange}
+                  show={showCurrentPassword}
+                  onToggle={() => setShowCurrentPassword(!showCurrentPassword)}
+                  placeholder="Enter current password"
+                  autoComplete="current-password"
+                />
+
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <PasswordField
+                    id="new-password"
+                    label="New password"
+                    name="newPassword"
+                    value={passwordData.newPassword}
+                    onChange={handlePasswordChange}
+                    show={showNewPassword}
+                    onToggle={() => setShowNewPassword(!showNewPassword)}
+                    placeholder="Min 6 characters"
+                    minLength={6}
+                    autoComplete="new-password"
+                  />
+
+                  <PasswordField
+                    id="confirm-password"
+                    label="Confirm new password"
+                    name="confirmPassword"
+                    value={passwordData.confirmPassword}
+                    onChange={handlePasswordChange}
+                    show={showConfirmPassword}
+                    onToggle={() => setShowConfirmPassword(!showConfirmPassword)}
+                    placeholder="Confirm new password"
+                    autoComplete="new-password"
+                  />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    New Password
-                  </label>
-                  <div className="relative">
-                    <KeyIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                    <input
-                      type={showNewPassword ? 'text' : 'password'}
-                      name="newPassword"
-                      value={passwordData.newPassword}
-                      onChange={handlePasswordChange}
-                      required
-                      minLength={6}
-                      className="w-full pl-12 pr-12 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition"
-                      placeholder="Enter new password (min 6 characters)"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowNewPassword(!showNewPassword)}
-                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-white transition"
-                    >
-                      {showNewPassword ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
-                    </button>
-                  </div>
+                <div className="pt-1">
+                  <button type="submit" disabled={loading} className="btn-secondary w-full sm:w-auto">
+                    <KeyIcon className="h-4 w-4" />
+                    {loading ? 'Updating...' : 'Update password'}
+                  </button>
                 </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Confirm New Password
-                  </label>
-                  <div className="relative">
-                    <KeyIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                    <input
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      name="confirmPassword"
-                      value={passwordData.confirmPassword}
-                      onChange={handlePasswordChange}
-                      required
-                      className="w-full pl-12 pr-12 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition"
-                      placeholder="Confirm new password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-white transition"
-                    >
-                      {showConfirmPassword ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 rounded-xl text-white font-medium hover:opacity-90 transition disabled:opacity-50"
-                >
-                  {loading ? 'Updating...' : 'Update Password'}
-                </button>
               </form>
-            </motion.div>
+            </motion.section>
           )}
 
           {/* Message for Google OAuth users */}
           {user?.authProvider === 'google' && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="bg-blue-500/10 backdrop-blur-xl border border-blue-500/30 rounded-2xl p-6 text-center"
-            >
-              <p className="text-blue-400 text-sm">
-                You signed in with Google. Password management is handled through your Google account.
-              </p>
-            </motion.div>
+            <motion.section {...fadeUp(0.14)} className="card flex items-start gap-4 p-6">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                <KeyIcon className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="section-title">Password</h2>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  You signed in with Google. Password management is handled through your Google account.
+                </p>
+              </div>
+            </motion.section>
           )}
         </div>
-      </main>
-
-      <style jsx>{`
-        @keyframes blob {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          33% { transform: translate(30px, -50px) scale(1.1); }
-          66% { transform: translate(-20px, 20px) scale(0.9); }
-        }
-        .animate-blob {
-          animation: blob 10s infinite;
-        }
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-        .animation-delay-4000 {
-          animation-delay: 4s;
-        }
-      `}</style>
-    </div>
+      </div>
+    </AppShell>
   );
 };
 

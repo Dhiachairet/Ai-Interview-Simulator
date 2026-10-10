@@ -1,48 +1,73 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import MobileNav from '../components/MobileNav';
-import { useNavigate } from 'react-router-dom';
-import { 
-  HomeIcon,
-  PlayIcon,
-  ClockIcon,
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowRightIcon,
   ChartBarIcon,
-  Cog6ToothIcon,
-  BriefcaseIcon,
-  ArrowRightOnRectangleIcon,
-  UserCircleIcon,
-  DocumentTextIcon,
-  TrophyIcon,
-  SparklesIcon,
-  ChartPieIcon,
   ChatBubbleLeftRightIcon,
-  ArrowTrendingUpIcon
+  ChevronRightIcon,
+  CodeBracketIcon,
+  DocumentTextIcon,
+  ExclamationTriangleIcon,
+  TrophyIcon,
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import AppShell from '../components/AppShell';
+import { EmptyState, FullPageLoader, Meter, PageHeader, StatCard } from '../components/ui';
+import { difficultyClasses, personaFor, personaTone, scoreClasses, scoreTone, toneClasses } from '../constants/theme';
+
+const EASE = [0.22, 1, 0.36, 1];
+
+const fadeUp = (delay = 0) => ({
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.6, ease: EASE, delay },
+});
+
+const CONFIDENCE_TONES = { Low: 'coral', Medium: 'amber', High: 'good' };
+
+// Lets the long "Communication" stat label break cleanly in narrow cards.
+const SOFT_HYPHEN = String.fromCharCode(173);
+
+// Reserve two lines for the stat label row so the numbers and meters stay aligned
+// across a row when a long label wraps in a narrow card.
+const STAT_FILL = '[&>div:first-child]:min-h-[2.5rem]';
+
+const BreakdownCard = ({ title, description, children }) => (
+  <div className="card p-6">
+    <h2 className="section-title">{title}</h2>
+    <p className="mb-6 mt-1 text-sm text-subtle">{description}</p>
+    {children}
+  </div>
+);
+
+// One labelled meter row: name on the left, count + average on the right.
+const ScoreRow = ({ label, value, count, leading }) => {
+  const avg = Math.round(value);
+  return (
+    <li className="flex items-center gap-3">
+      {leading}
+      <div className="min-w-0 flex-1">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <span className="min-w-0 truncate text-sm font-medium text-foreground">{label}</span>
+          <span className="flex shrink-0 items-baseline gap-3">
+            <span className="text-xs text-faint">{count}×</span>
+            <span className={`font-mono text-sm ${scoreClasses(avg).text}`}>{avg}%</span>
+          </span>
+        </div>
+        <Meter value={value} tone={scoreTone(avg)} />
+      </div>
+    </li>
+  );
+};
 
 const Reports = () => {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const [interviews, setInterviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  const navigationItems = [
-    { name: 'Dashboard', icon: <HomeIcon className="h-5 w-5" />, path: '/' },
-    { name: 'New Interview', icon: <PlayIcon className="h-5 w-5" />, path: '/interview-config' },
-    { name: 'History', icon: <ClockIcon className="h-5 w-5" />, path: '/history' },
-    { name: 'Reports', icon: <ChartBarIcon className="h-5 w-5" />, path: '/reports', active: true },
-    { name: 'Profile', icon: <UserCircleIcon className="h-5 w-5" />, path: '/profile' }
-    
-  ];
-  if (user?.role === 'admin') {
-  navigationItems.push({ 
-    name: 'Admin', 
-    icon: <Cog6ToothIcon className="h-5 w-5" />, 
-    path: '/admin' 
-  });
-}
 
   useEffect(() => {
     fetchInterviews();
@@ -75,11 +100,11 @@ const Reports = () => {
   const avgOverallScore = interviews.length > 0
     ? Math.round(interviews.reduce((acc, i) => acc + (i.report?.overallScore || 0), 0) / interviews.length)
     : 0;
-  
+
   const avgCommunicationScore = interviews.length > 0
     ? Math.round(interviews.reduce((acc, i) => acc + (i.report?.communicationScore || 0), 0) / interviews.length)
     : 0;
-  
+
   const avgTechnicalScore = interviews.length > 0
     ? Math.round(interviews.reduce((acc, i) => acc + (i.report?.technicalScore || 0), 0) / interviews.length)
     : 0;
@@ -131,354 +156,214 @@ const Reports = () => {
   });
 
   if (loading) {
-    return (
-      <div className="fixed inset-0 bg-[#0A0F1E] flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-gray-400 mt-4">Loading reports...</p>
-        </div>
-      </div>
-    );
+    return <FullPageLoader label="Loading reports…" />;
   }
 
+  const scoreValueClass = (score) => (score > 0 ? scoreClasses(score).text : 'text-foreground');
+  const confidenceEntries = Object.entries(confidenceLevels);
+  const confidenceTone = (level) => toneClasses(CONFIDENCE_TONES[level] || 'neutral');
+
   return (
-    <div className="fixed inset-0 bg-[#0A0F1E] text-white flex overflow-hidden">
-      {/* Animated Background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
-      </div>
+    <AppShell onLogout={handleLogout}>
+      <motion.div {...fadeUp(0)}>
+        <PageHeader
+          eyebrow={
+            totalInterviews > 0
+              ? `Based on ${totalInterviews} completed interview${totalInterviews !== 1 ? 's' : ''}`
+              : 'Analytics'
+          }
+          title={<>Performance <span className="text-accent">reports</span></>}
+          subtitle="Track your interview performance and progress over time"
+        />
+      </motion.div>
 
-      {/* Left Sidebar */}
-      <MobileNav
-        items={navigationItems}
-        user={user}
-        onLogout={handleLogout}
-        headerIcon={<BriefcaseIcon className="h-6 w-6 text-white" />}
-        headerTitle="AI Interview Pro"
-      />
-
-      <motion.aside
-        initial={{ x: -300 }}
-        animate={{ x: 0 }}
-        transition={{ duration: 0.5 }}
-        className="hidden md:flex w-64 border-r border-white/10 bg-white/5 backdrop-blur-xl flex-col relative z-10 flex-shrink-0"
-      >
-        <div className="p-6 border-b border-white/10">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg">
-              <BriefcaseIcon className="h-6 w-6 text-white" />
-            </div>
-            <span className="text-xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-              AI Interview Pro
-            </span>
-          </div>
+      {error && (
+        <div
+          className="mb-6 flex items-start gap-3 rounded-xl border border-coral/30 bg-coral/[0.08] px-4 py-3 text-sm text-coral"
+          role="alert"
+        >
+          <ExclamationTriangleIcon className="mt-0.5 h-4 w-4 shrink-0" />
+          {error}
         </div>
+      )}
 
-        <nav className="flex-1 p-4 space-y-2">
-          {navigationItems.map((item, index) => (
-            <motion.button
-              key={item.name}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.1 }}
-              onClick={() => navigate(item.path)}
-              className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-300 ${
-                item.active
-                  ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg shadow-blue-500/20'
-                  : 'text-gray-400 hover:text-white hover:bg-white/5'
-              }`}
+      {totalInterviews > 0 ? (
+        <>
+          {/* Stats overview */}
+          <motion.div {...fadeUp(0.06)} className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Total interviews" value={totalInterviews} hint="Completed" icon={DocumentTextIcon} tone="sky" className={STAT_FILL} />
+            <StatCard
+              label="Overall score"
+              value={`${avgOverallScore}%`}
+              hint="Average"
+              icon={TrophyIcon}
+              tone="accent"
+              valueClassName={scoreValueClass(avgOverallScore)}
+              className={STAT_FILL}
             >
-              {item.icon}
-              <span className="font-medium">{item.name}</span>
-            </motion.button>
-          ))}
-        </nav>
-
-        <div className="p-4 border-t border-white/10">
-          <div className="bg-white/5 rounded-xl p-4 mb-3">
-            <div className="flex items-center space-x-3 mb-3">
-              <div className="h-10 w-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-                <span className="text-white font-bold text-sm">
-                  {user?.name?.charAt(0) || 'U'}
-                </span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-white font-medium text-sm truncate">
-                  {user?.name || 'User'}
-                </p>
-                <p className="text-gray-400 text-xs truncate">
-                  {user?.email || 'user@example.com'}
-                </p>
-              </div>
-            </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center space-x-2 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300"
+              <Meter value={avgOverallScore} tone={scoreTone(avgOverallScore)} className="mt-4" />
+            </StatCard>
+            <StatCard
+              label={`Communi${SOFT_HYPHEN}cation`}
+              value={`${avgCommunicationScore}%`}
+              hint="Average"
+              icon={ChatBubbleLeftRightIcon}
+              tone="good"
+              valueClassName={scoreValueClass(avgCommunicationScore)}
+              className={STAT_FILL}
             >
-              <ArrowRightOnRectangleIcon className="h-4 w-4" />
-              <span>Logout</span>
-            </motion.button>
-          </div>
-        </div>
-      </motion.aside>
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto relative z-10 pt-14 md:pt-0">
-        <div className="max-w-6xl mx-auto p-8">
-          {/* Header */}
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="mb-8"
-          >
-            <h1 className="text-4xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-              Performance Reports
-            </h1>
-            <p className="text-gray-400 text-lg">
-              Track your interview performance and progress over time
-            </p>
+              <Meter value={avgCommunicationScore} tone={scoreTone(avgCommunicationScore)} className="mt-4" />
+            </StatCard>
+            <StatCard
+              label="Technical"
+              value={`${avgTechnicalScore}%`}
+              hint="Average"
+              icon={CodeBracketIcon}
+              tone="amber"
+              valueClassName={scoreValueClass(avgTechnicalScore)}
+              className={STAT_FILL}
+            >
+              <Meter value={avgTechnicalScore} tone={scoreTone(avgTechnicalScore)} className="mt-4" />
+            </StatCard>
           </motion.div>
 
-          {/* Stats Overview */}
-          {totalInterviews > 0 ? (
-            <>
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-                className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8"
+          {/* Scores by category */}
+          <motion.div {...fadeUp(0.12)} className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <BreakdownCard title="By job role" description="Average overall score per role">
+              <ul className="space-y-5">
+                {Object.entries(scoresByRole).map(([role, data]) => (
+                  <ScoreRow key={role} label={role} value={data.total / data.count} count={data.count} />
+                ))}
+              </ul>
+            </BreakdownCard>
+
+            <BreakdownCard title="By interviewer" description="Average overall score per personality">
+              <ul className="space-y-5">
+                {Object.entries(scoresByPersonality).map(([personality, data]) => {
+                  const Icon = personaFor(personality).icon;
+                  const tone = personaTone(personality);
+                  return (
+                    <ScoreRow
+                      key={personality}
+                      label={personality}
+                      value={data.total / data.count}
+                      count={data.count}
+                      leading={
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tone.soft} ${tone.text}`}>
+                          <Icon className="h-[18px] w-[18px]" />
+                        </span>
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            </BreakdownCard>
+          </motion.div>
+
+          {/* Difficulty & confidence */}
+          <motion.div {...fadeUp(0.16)} className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <BreakdownCard title="By difficulty" description="Average overall score per level">
+              <ul className="space-y-5">
+                {Object.entries(scoresByDifficulty).filter(([, data]) => data.count > 0).map(([difficulty, data]) => (
+                  <ScoreRow
+                    key={difficulty}
+                    label={
+                      <span className="inline-flex items-center gap-2 capitalize">
+                        <span className={`h-2 w-2 rounded-full ${difficultyClasses(difficulty).dot}`} aria-hidden="true" />
+                        {difficulty}
+                      </span>
+                    }
+                    value={data.total / data.count}
+                    count={data.count}
+                  />
+                ))}
+              </ul>
+            </BreakdownCard>
+
+            <BreakdownCard title="Confidence level" description="How confident you came across">
+              <div
+                className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-white/[0.07]"
+                role="img"
+                aria-label={confidenceEntries.map(([level, count]) => `${level}: ${count} interviews`).join(', ')}
               >
-                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-gray-400 text-sm">Total Interviews</p>
-                      <p className="text-3xl font-bold text-white">{totalInterviews}</p>
-                    </div>
-                    <div className="p-3 bg-blue-500/20 rounded-xl">
-                      <DocumentTextIcon className="h-6 w-6 text-blue-400" />
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-gray-400 text-sm">Overall Score</p>
-                      <p className="text-3xl font-bold text-white">{avgOverallScore}%</p>
-                    </div>
-                    <div className="p-3 bg-green-500/20 rounded-xl">
-                      <TrophyIcon className="h-6 w-6 text-green-400" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-gray-400 text-sm">Communication</p>
-                      <p className="text-3xl font-bold text-white">{avgCommunicationScore}%</p>
-                    </div>
-                    <div className="p-3 bg-blue-500/20 rounded-xl">
-                      <ChatBubbleLeftRightIcon className="h-6 w-6 text-blue-400" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-gray-400 text-sm">Technical</p>
-                      <p className="text-3xl font-bold text-white">{avgTechnicalScore}%</p>
-                    </div>
-                    <div className="p-3 bg-purple-500/20 rounded-xl">
-                      <SparklesIcon className="h-6 w-6 text-purple-400" />
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-
-              {/* Scores by Category */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                {/* By Job Role */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.15 }}
-                  className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6"
-                >
-                  <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                    <BriefcaseIcon className="h-5 w-5 text-blue-400" />
-                    By Job Role
-                  </h2>
-                  <div className="space-y-3">
-                    {Object.entries(scoresByRole).map(([role, data]) => (
-                      <div key={role}>
-                        <div className="flex justify-between text-sm mb-1">
-                          <span>{role}</span>
-                          <span>{Math.round(data.total / data.count)}%</span>
-                        </div>
-                        <div className="w-full bg-white/10 rounded-full h-2">
-                          <div 
-                            className="bg-gradient-to-r from-blue-500 to-cyan-500 h-2 rounded-full"
-                            style={{ width: `${data.total / data.count}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </motion.div>
-
-                {/* By Personality */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.2 }}
-                  className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6"
-                >
-                  <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                    <UserCircleIcon className="h-5 w-5 text-purple-400" />
-                    By Interviewer
-                  </h2>
-                  <div className="space-y-3">
-                    {Object.entries(scoresByPersonality).map(([personality, data]) => (
-                      <div key={personality}>
-                        <div className="flex justify-between text-sm mb-1">
-                          <span>{personality}</span>
-                          <span>{Math.round(data.total / data.count)}%</span>
-                        </div>
-                        <div className="w-full bg-white/10 rounded-full h-2">
-                          <div 
-                            className="bg-gradient-to-r from-purple-500 to-pink-500 h-2 rounded-full"
-                            style={{ width: `${data.total / data.count}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </motion.div>
+                {confidenceEntries.filter(([, count]) => count > 0).map(([level, count]) => (
+                  <div
+                    key={level}
+                    className={`h-full ${confidenceTone(level).bar}`}
+                    style={{ flex: `${count} 1 0%` }}
+                    title={`${level}: ${count} interviews`}
+                  />
+                ))}
               </div>
+              <ul className="mt-5 divide-y divide-line">
+                {confidenceEntries.map(([level, count]) => (
+                  <li key={level} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${confidenceTone(level).dot}`} aria-hidden="true" />
+                    <span className="flex-1 text-sm font-medium text-foreground">{level}</span>
+                    <span className="text-sm text-subtle">{count} interviews</span>
+                    <span className="w-12 text-right font-mono text-sm tabular-nums text-muted">
+                      {Math.round((count / totalInterviews) * 100)}%
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </BreakdownCard>
+          </motion.div>
 
-              {/* Difficulty & Confidence */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                {/* By Difficulty */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.25 }}
-                  className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6"
-                >
-                  <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                    <ArrowTrendingUpIcon className="h-5 w-5 text-yellow-400" />
-                    By Difficulty
-                  </h2>
-                  <div className="space-y-3">
-                    {Object.entries(scoresByDifficulty).filter(([_, data]) => data.count > 0).map(([difficulty, data]) => (
-                      <div key={difficulty}>
-                        <div className="flex justify-between text-sm mb-1">
-                          <span className="capitalize">{difficulty}</span>
-                          <span>{Math.round(data.total / data.count)}%</span>
-                        </div>
-                        <div className="w-full bg-white/10 rounded-full h-2">
-                          <div 
-                            className={`bg-gradient-to-r h-2 rounded-full ${
-                              difficulty === 'easy' ? 'from-green-500 to-emerald-500' :
-                              difficulty === 'medium' ? 'from-yellow-500 to-orange-500' :
-                              'from-red-500 to-pink-500'
-                            }`}
-                            style={{ width: `${data.total / data.count}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </motion.div>
-
-                {/* Confidence Distribution */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3 }}
-                  className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6"
-                >
-                  <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                    <ChartPieIcon className="h-5 w-5 text-green-400" />
-                    Confidence Level
-                  </h2>
-                  <div className="space-y-3">
-                    {Object.entries(confidenceLevels).map(([level, count]) => (
-                      <div key={level}>
-                        <div className="flex justify-between text-sm mb-1">
-                          <span>{level}</span>
-                          <span>{count} interviews</span>
-                        </div>
-                        <div className="w-full bg-white/10 rounded-full h-2">
-                          <div 
-                            className={`h-2 rounded-full ${
-                              level === 'Low' ? 'bg-red-500' :
-                              level === 'Medium' ? 'bg-yellow-500' : 'bg-green-500'
-                            }`}
-                            style={{ width: `${(count / totalInterviews) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </motion.div>
-              </div>
-
-              {/* Recent Interviews */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.35 }}
-                className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6"
-              >
-                <h2 className="text-xl font-semibold mb-4">Recent Interviews</h2>
-                <div className="space-y-3">
-                  {interviews.slice(0, 5).map((interview, idx) => (
-                    <div 
-                      key={interview._id}
+          {/* Recent interviews */}
+          <motion.div {...fadeUp(0.2)} className="card overflow-hidden">
+            <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+              <h2 className="section-title">Recent interviews</h2>
+              <Link to="/history" className="inline-flex items-center gap-1 text-sm font-medium text-accent transition hover:text-foreground">
+                View all
+                <ArrowRightIcon className="h-4 w-4" />
+              </Link>
+            </div>
+            <ul className="divide-y divide-line">
+              {interviews.slice(0, 5).map((interview) => {
+                const score = Math.round(interview.report?.overallScore || 0);
+                const sc = scoreClasses(score);
+                const Icon = personaFor(interview.personality).icon;
+                const tone = personaTone(interview.personality);
+                return (
+                  <li key={interview._id}>
+                    <button
                       onClick={() => navigate(`/interview-report/${interview._id}`)}
-                      className="flex justify-between items-center p-3 bg-white/5 rounded-xl hover:bg-white/10 cursor-pointer transition"
+                      className="group flex w-full items-center gap-4 px-6 py-4 text-left transition-colors hover:bg-white/[0.02]"
                     >
-                      <div>
-                        <p className="font-medium">{interview.jobRole}</p>
-                        <p className="text-sm text-gray-400">{new Date(interview.createdAt).toLocaleDateString()}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xl font-bold text-green-400">{Math.round(interview.report?.overallScore || 0)}%</p>
-                        <p className="text-xs text-gray-500">{interview.personality}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            </>
-          ) : (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center py-16 bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl"
-            >
-              <ChartBarIcon className="h-16 w-16 text-gray-500 mx-auto mb-4" />
-              <h3 className="text-2xl font-semibold text-white mb-2">No Reports Yet</h3>
-              <p className="text-gray-400 mb-6">Complete interviews to see your performance analytics here</p>
-              <button
-                onClick={() => navigate('/interview-config')}
-                className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg text-white font-medium hover:opacity-90 transition"
-              >
-                Start Your First Interview
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone.soft} ${tone.text}`}>
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium text-foreground">{interview.jobRole}</span>
+                        <span className="mt-0.5 block truncate text-sm text-subtle">
+                          {interview.personality} · {new Date(interview.createdAt).toLocaleDateString()}
+                        </span>
+                      </span>
+                      <span className={`rounded-lg px-2.5 py-1 font-mono text-sm ${sc.soft} ${sc.text}`}>{score}%</span>
+                      <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint transition group-hover:translate-x-0.5 group-hover:text-foreground" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </motion.div>
+        </>
+      ) : (
+        <motion.div {...fadeUp(0.06)} className="card">
+          <EmptyState
+            icon={ChartBarIcon}
+            title="No reports yet"
+            body="Complete interviews to see your performance analytics here"
+            action={
+              <button onClick={() => navigate('/interview-config')} className="btn-primary">
+                Start your first interview
               </button>
-            </motion.div>
-          )}
-        </div>
-      </main>
-    </div>
+            }
+          />
+        </motion.div>
+      )}
+    </AppShell>
   );
 };
 

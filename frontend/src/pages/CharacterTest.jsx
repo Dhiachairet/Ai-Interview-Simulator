@@ -40,62 +40,37 @@ const CharacterTest = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-gray-800">
-      {/* Right side content (the other half of the page) */}
-      <div style={{ 
-        marginLeft: '50vw', // Push content to the right half
-        minHeight: '100vh',
-        padding: '40px',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        color: 'white'
-      }}>
-        <div style={{ maxWidth: '600px', margin: '0 auto' }}>
-          <h1 style={{ 
-            fontSize: '48px', 
-            fontWeight: 'bold', 
-            marginBottom: '20px',
-            textShadow: '2px 2px 4px rgba(0,0,0,0.3)'
-          }}>
-            AI Interview Coach
-          </h1>
-          
-          <p style={{ fontSize: '18px', marginBottom: '40px', opacity: 0.9 }}>
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Right side content (the other half of the page; the 3D character is fixed on the left half) */}
+      <div className="relative ml-[50vw] min-h-screen overflow-hidden px-3 py-8 sm:p-10">
+        <div aria-hidden="true" className="page-glow" />
+        <div className="relative mx-auto max-w-xl">
+          <h1 className="page-title">AI Interview Coach</h1>
+
+          <p className="mb-10 mt-3 text-base leading-relaxed text-muted sm:text-lg">
             Your personal AI interviewer with high-fidelity 3D graphics
           </p>
 
           {/* Control Panel */}
-          <div style={{ 
-            background: 'rgba(255,255,255,0.1)', 
-            backdropFilter: 'blur(10px)',
-            borderRadius: '20px',
-            padding: '30px',
-            border: '1px solid rgba(255,255,255,0.2)'
-          }}>
-            <h2 style={{ fontSize: '24px', marginBottom: '20px' }}>Character Controls</h2>
-            
+          <div className="card p-4 sm:p-8">
+            <h2 className="section-title mb-6 text-xl">Character Controls</h2>
+
             {/* Personality Selection */}
-            <div style={{ marginBottom: '30px' }}>
-              <label style={{ display: 'block', marginBottom: '10px', opacity: 0.8 }}>Personality:</label>
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <div className="mb-8">
+              <p id="personality-label" className="label mb-3 text-muted">Personality:</p>
+              <div role="group" aria-labelledby="personality-label" className="flex flex-wrap gap-2">
                 {['friendly', 'professional', 'strict'].map(p => (
                   <button
                     key={p}
+                    type="button"
+                    aria-pressed={personality === p}
                     onClick={() => {
                       setPersonality(p);
                       setTimeout(() => characterController.activate(), 100);
                     }}
-                    style={{
-                      padding: '12px 24px',
-                      borderRadius: '30px',
-                      border: 'none',
-                      background: personality === p ? 'white' : 'rgba(255,255,255,0.2)',
-                      color: personality === p ? '#667eea' : 'white',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                      fontSize: '16px',
-                      transition: 'all 0.3s',
-                      textTransform: 'capitalize'
-                    }}
+                    className={`btn-secondary capitalize ${
+                      personality === p ? 'border-accent/50 bg-accent/[0.08] text-accent ring-1 ring-accent/30 hover:border-accent/50 hover:bg-accent/[0.12]' : ''
+                    }`}
                   >
                     {p}
                   </button>
@@ -104,26 +79,15 @@ const CharacterTest = () => {
             </div>
 
             {/* Speech Controls */}
-            <div style={{ marginBottom: '30px' }}>
-              <label style={{ display: 'block', marginBottom: '10px', opacity: 0.8 }}>Test Messages:</label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+            <div className="mb-8">
+              <p className="label mb-3 text-muted">Test Messages:</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {['welcome', 'thinking', 'happy', 'feedback', 'question', 'encourage'].map(action => (
                   <button
                     key={action}
+                    type="button"
                     onClick={() => handleSpeak(action)}
-                    style={{
-                      padding: '10px',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(255,255,255,0.3)',
-                      background: 'rgba(255,255,255,0.1)',
-                      color: 'white',
-                      cursor: 'pointer',
-                      fontSize: '14px',
-                      transition: 'all 0.3s',
-                      textTransform: 'capitalize'
-                    }}
-                    onMouseEnter={(e) => e.target.style.background = 'rgba(255,255,255,0.2)'}
-                    onMouseLeave={(e) => e.target.style.background = 'rgba(255,255,255,0.1)'}
+                    className="btn-secondary font-medium capitalize"
                   >
                     {action}
                   </button>
@@ -132,26 +96,19 @@ const CharacterTest = () => {
             </div>
 
             {/* Character Status */}
-            <div style={{ 
-              background: 'rgba(0,0,0,0.2)', 
-              borderRadius: '10px', 
-              padding: '15px',
-              marginBottom: '20px'
-            }}>
-              <h3 style={{ marginBottom: '10px' }}>Status:</h3>
-              <p>Emotion: <span style={{ textTransform: 'capitalize' }}>{characterState.emotion}</span></p>
-              <p>Talking: {characterState.isTalking ? '🗣️ Yes' : '🔇 No'}</p>
+            <div className="panel mb-5 p-4 text-sm">
+              <h3 className="eyebrow mb-3">Status:</h3>
+              <p className="text-muted">
+                Emotion: <span className="font-medium capitalize text-foreground">{characterState.emotion}</span>
+              </p>
+              <p className="mt-1 text-muted">
+                Talking: <span className="font-medium text-foreground">{characterState.isTalking ? '🗣️ Yes' : '🔇 No'}</span>
+              </p>
             </div>
 
             {/* Current Message */}
             {characterState.message && (
-              <div style={{ 
-                background: 'rgba(255,255,255,0.2)', 
-                borderRadius: '10px', 
-                padding: '15px',
-                fontStyle: 'italic',
-                borderLeft: '4px solid white'
-              }}>
+              <div className="rounded-xl border border-l-[3px] border-accent/25 border-l-accent bg-accent/[0.06] px-4 py-3 text-sm italic leading-relaxed text-foreground/90">
                 "{characterState.message}"
               </div>
             )}

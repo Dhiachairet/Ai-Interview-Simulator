@@ -1,26 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, useMotionTemplate, useMotionValue } from 'framer-motion';
 import { useToast } from '../context/DialogProvider';
-import MobileNav from '../components/MobileNav';
 import api from '../services/api';
-import { 
-  HomeIcon,
-  PlayIcon,
-  ClockIcon,
-  ChartBarIcon,
-  Cog6ToothIcon,
-  UserCircleIcon,
+import {
   ArrowRightIcon,
-  BoltIcon,
-  ChatBubbleBottomCenterTextIcon,
-  ShieldCheckIcon,
-  ComputerDesktopIcon,
   BriefcaseIcon,
-  CodeBracketIcon,
-  ServerIcon,
-  CubeIcon,
-  ChartPieIcon,
-  ArrowRightOnRectangleIcon,
+  CheckIcon,
   DocumentArrowUpIcon,
   DocumentTextIcon,
   XMarkIcon
@@ -29,6 +14,9 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import vapiService from '../services/vapiService';
 import { iconComponents } from '../constants/iconMap';
+import AppShell from '../components/AppShell';
+import { PageHeader, Spinner } from '../components/ui';
+import { difficultyClasses, personaFor, toneClasses, toneFromGradient } from '../constants/theme';
 
 // Map UI IDs to personality names (must match ASSISTANT_IDS keys in vapiService)
 const PERSONALITY_MAP = {
@@ -38,17 +26,25 @@ const PERSONALITY_MAP = {
   'theoretical-expert': 'Theoretical Expert'
 };
 
+const EASE = [0.22, 1, 0.36, 1];
+
+const fadeUp = (delay = 0) => ({
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.6, ease: EASE, delay },
+});
+
 const InterviewConfig = () => {
   const navigate = useNavigate();
   const toast = useToast();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const [selectedRole, setSelectedRole] = useState(null);
   const [selectedStyle, setSelectedStyle] = useState(null);
   const [selectedDifficulty, setSelectedDifficulty] = useState('medium');
   const [isStartingInterview, setIsStartingInterview] = useState(false);
   const [vapiStatus, setVapiStatus] = useState('idle');
   const [vapiError, setVapiError] = useState(null);
-  
+
   // Dynamic job roles from database
   const [jobRoles, setJobRoles] = useState([]);
   const [loadingRoles, setLoadingRoles] = useState(true);
@@ -104,12 +100,12 @@ const InterviewConfig = () => {
     formData.append('resume', file);
     setUploadingResume(true);
     setResumeFile(file);
-    
+
     try {
       const response = await api.post('/api/resume/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      
+
       if (response.data.success) {
         const resumeData = response.data.data.parsedData;
         setParsedResume(resumeData);
@@ -159,16 +155,16 @@ const InterviewConfig = () => {
   useEffect(() => {
     const initVapi = async () => {
       const publicKey = import.meta.env.VITE_VAPI_PUBLIC_KEY;
-      
+
       if (!publicKey) {
         console.error('VITE_VAPI_PUBLIC_KEY not found');
         setVapiStatus('error');
         setVapiError('Vapi configuration missing');
         return;
       }
-      
+
       setVapiStatus('initializing');
-      
+
       setTimeout(() => {
         const initialized = vapiService.initialize(publicKey);
         if (initialized) {
@@ -180,9 +176,9 @@ const InterviewConfig = () => {
         }
       }, 500);
     };
-    
+
     initVapi();
-    
+
     return () => {
       if (vapiService.isActive()) {
         vapiService.stopInterview();
@@ -190,56 +186,29 @@ const InterviewConfig = () => {
     };
   }, []);
 
+  // Colour, icon and role label come from personaFor() in constants/theme.
   const interviewerStyles = [
     {
       id: 'strict-technical',
       name: 'Strict Technical',
-      description: 'Deep technical questions, no hand-holding',
-      icon: <BoltIcon className="h-7 w-7" />,
-      gradient: 'from-blue-600 to-blue-400',
-      borderColor: 'border-blue-500/50'
+      description: 'Deep technical questions, no hand-holding'
     },
     {
       id: 'friendly-hr',
       name: 'Friendly HR',
-      description: 'Behavioral, warm, encouraging',
-      icon: <ChatBubbleBottomCenterTextIcon className="h-7 w-7" />,
-      gradient: 'from-green-600 to-green-400',
-      borderColor: 'border-green-500/50'
+      description: 'Behavioral, warm, encouraging'
     },
     {
       id: 'stress-tester',
       name: 'Stress Tester',
-      description: 'Rapid-fire, pressure scenarios',
-      icon: <ShieldCheckIcon className="h-7 w-7" />,
-      gradient: 'from-red-600 to-red-400',
-      borderColor: 'border-red-500/50'
+      description: 'Rapid-fire, pressure scenarios'
     },
     {
       id: 'theoretical-expert',
       name: 'Theoretical Expert',
-      description: 'Concepts, fundamentals, depth',
-      icon: <ComputerDesktopIcon className="h-7 w-7" />,
-      gradient: 'from-purple-600 to-purple-400',
-      borderColor: 'border-purple-500/50'
+      description: 'Concepts, fundamentals, depth'
     }
   ];
-
-  const navigationItems = [
-    { name: 'Dashboard', icon: <HomeIcon className="h-5 w-5" />, path: '/' },
-    { name: 'New Interview', icon: <PlayIcon className="h-5 w-5" />, path: '/interview-config', active: true },
-    { name: 'History', icon: <ClockIcon className="h-5 w-5" />, path: '/history' },
-    { name: 'Reports', icon: <ChartBarIcon className="h-5 w-5" />, path: '/reports' },
-    { name: 'Profile', icon: <UserCircleIcon className="h-5 w-5" />, path: '/profile' }
-  ];
-  
-  if (user?.role === 'admin') {
-    navigationItems.push({ 
-      name: 'Admin', 
-      icon: <Cog6ToothIcon className="h-5 w-5" />, 
-      path: '/admin' 
-    });
-  }
 
   const handleLogout = () => {
     logout();
@@ -256,7 +225,7 @@ const InterviewConfig = () => {
         description: `You'll face a ${selectedDifficulty}-level interview based on your resume. The AI will ask personalized questions about your skills in ${parsedResume.skills?.slice(0, 3).join(', ') || 'various areas'} and your experience${parsedResume.experience?.length > 0 ? ` at ${parsedResume.experience[0]?.company}` : ''}.`
       };
     }
-    
+
     // Otherwise use selected job role
     if (!selectedRole || !selectedStyle || !selectedDifficulty) return null;
     const role = jobRoles.find(r => r._id === selectedRole || r.name === selectedRole);
@@ -277,24 +246,24 @@ const InterviewConfig = () => {
       toast.warning('Please either select a job role or upload a resume');
       return;
     }
-    
+
     if (!selectedStyle) {
       toast.warning('Please select an interviewer style');
       return;
     }
-    
+
     if (vapiStatus !== 'ready') {
       setVapiError('Interview service is initializing. Please wait a moment.');
       setTimeout(() => setVapiError(null), 3000);
       return;
     }
-    
+
     setIsStartingInterview(true);
-    
+
     try {
       const personalityName = PERSONALITY_MAP[selectedStyle];
       let roleName;
-      
+
       // Determine job role - either from resume or selected role
       if (resumeMode && useResumeContext && parsedResume) {
         roleName = parsedResume.detectedJobRole || 'Software Developer';
@@ -305,22 +274,22 @@ const InterviewConfig = () => {
       } else {
         throw new Error('No job role selected or detected');
       }
-      
+
       if (!personalityName) throw new Error(`Invalid personality: ${selectedStyle}`);
-      
+
       console.log('Starting interview with:', {
         personality: personalityName,
         jobRole: roleName,
         difficulty: selectedDifficulty,
         usingResumeContext: resumeMode && useResumeContext && !!parsedResume
       });
-      
+
       // Set up call-end handler
       vapiService.onCallEnd = async (vapiCallId) => {
         console.log('Vapi call ended, saving call ID:', vapiCallId);
         if (vapiCallId) {
           try {
-            await api.post('/api/interview/save-vapi-call', { 
+            await api.post('/api/interview/save-vapi-call', {
               vapiCallId,
               fallbackMetadata: { jobRole: roleName, personality: personalityName, difficulty: selectedDifficulty }
             });
@@ -328,12 +297,12 @@ const InterviewConfig = () => {
         }
         setIsStartingInterview(false);
       };
-      
+
       vapiService.onError = (error) => {
         console.error('Vapi error during interview:', error);
         setIsStartingInterview(false);
       };
-      
+
       // Start interview with or without resume data
       const result = await vapiService.startInterview(
         personalityName,
@@ -341,7 +310,7 @@ const InterviewConfig = () => {
         selectedDifficulty,
         (resumeMode && useResumeContext && parsedResume) ? parsedResume : null
       );
-      
+
       if (result.success) {
         navigate('/vapi-call', {
           state: {
@@ -355,7 +324,7 @@ const InterviewConfig = () => {
       } else {
         throw new Error('Failed to start interview');
       }
-      
+
     } catch (error) {
       console.error('Failed to start interview:', error);
       setVapiError(error.message || 'Failed to start interview.');
@@ -364,267 +333,134 @@ const InterviewConfig = () => {
     }
   };
 
+
+  // ---- Display-only values for the step indicator and the summary card ----
+  const usingResume = !!(resumeMode && useResumeContext && parsedResume);
+  // Same condition the original used to show the session preview + start button.
+  const canBegin = !!(sessionSummary && ((!parsedResume && selectedRole && selectedStyle) || (parsedResume && useResumeContext && selectedStyle)));
+  const roleReady = usingResume || !!selectedRole;
+  const selectedRoleObj = jobRoles.find(r => r._id === selectedRole);
+  const selectedStyleObj = interviewerStyles.find(s => s.id === selectedStyle);
+
+  const steps = [
+    { label: 'Role', done: roleReady },
+    { label: 'Interviewer', done: !!selectedStyle },
+    { label: 'Difficulty', done: roleReady && !!selectedStyle },
+    { label: 'Start', done: false }
+  ];
+  const currentStep = steps.findIndex(s => !s.done);
+  const stepState = (i) => (steps[i].done ? 'done' : i === currentStep ? 'current' : 'upcoming');
+
+  let summaryHint = null;
+  if (!canBegin) {
+    summaryHint = !roleReady
+      ? 'Choose a job role or upload your resume to continue.'
+      : !selectedStyle
+        ? 'Pick an interviewer style to continue.'
+        : parsedResume && !useResumeContext
+          ? 'To start, turn resume personalization back on or remove your resume.'
+          : 'Complete the steps above to continue.';
+  } else if (vapiStatus !== 'ready' && !isStartingInterview) {
+    summaryHint = 'Voice service is initializing. Please wait a moment...';
+  }
+
   return (
-    <div className="fixed inset-0 bg-[#0A0F1E] text-white flex overflow-hidden">
-      {/* Animated Background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
-      </div>
+    <AppShell onLogout={handleLogout}>
+      <motion.div {...fadeUp(0)}>
+        <PageHeader
+          eyebrow="New interview"
+          title={<>Configure your <span className="text-accent">interview</span></>}
+          subtitle="Customize your practice session or upload your resume for personalized questions."
+          actions={<VoiceStatus status={vapiStatus} />}
+        />
+      </motion.div>
 
-      {/* Left Sidebar */}
-      <MobileNav
-        items={navigationItems}
-        user={user}
-        onLogout={handleLogout}
-        headerIcon={<BriefcaseIcon className="h-6 w-6 text-white" />}
-        headerTitle="AI Interview Pro"
-      />
-
-      <motion.aside
-        initial={{ x: -300 }}
-        animate={{ x: 0 }}
-        transition={{ duration: 0.5 }}
-        className="hidden md:flex w-64 border-r border-white/10 bg-white/5 backdrop-blur-xl flex-col relative z-10 flex-shrink-0"
-      >
-        <div className="p-6 border-b border-white/10">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg">
-              <BriefcaseIcon className="h-6 w-6 text-white" />
-            </div>
-            <span className="text-xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-              AI Interview Pro
-            </span>
-          </div>
+      {vapiStatus === 'error' && (
+        <div role="alert" className="mb-6 rounded-xl border border-coral/30 bg-coral/[0.08] px-4 py-3 text-sm text-coral">
+          {vapiError || 'Voice service error. Please refresh the page.'}
         </div>
+      )}
 
-        <nav className="flex-1 p-4 space-y-2">
-          {navigationItems.map((item, index) => (
-            <motion.button
-              key={item.name}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.1 }}
-              onClick={() => navigate(item.path)}
-              className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-300 ${
-                item.active
-                  ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg shadow-blue-500/20'
-                  : 'text-gray-400 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              {item.icon}
-              <span className="font-medium">{item.name}</span>
-            </motion.button>
-          ))}
-        </nav>
-
-        <div className="p-4 border-t border-white/10">
-          <div className="bg-white/5 rounded-xl p-4 mb-3">
-            <div className="flex items-center space-x-3 mb-3">
-              <div className="h-10 w-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-                <span className="text-white font-bold text-sm">{user?.name?.charAt(0) || 'A'}</span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-white font-medium text-sm truncate">{user?.name || 'User'}</p>
-                <p className="text-gray-400 text-xs truncate">{user?.email || 'user@example.com'}</p>
-              </div>
-            </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center space-x-2 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300"
-            >
-              <ArrowRightOnRectangleIcon className="h-4 w-4" />
-              <span>Logout</span>
-            </motion.button>
-          </div>
-        </div>
-      </motion.aside>
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto relative z-10 pt-14 md:pt-0">
-        <div className="max-w-6xl mx-auto p-8">
-          {/* Header */}
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="mb-8"
-          >
-            <h1 className="text-4xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-              Configure Interview
-            </h1>
-            <p className="text-gray-400 text-lg">
-              Customize your practice session or upload your resume for personalized questions
-            </p>
-            {vapiStatus === 'initializing' && (
-              <div className="mt-2 text-sm text-yellow-400 flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></div>
-                Initializing voice service...
-              </div>
-            )}
-            {vapiStatus === 'ready' && (
-              <div className="mt-2 text-sm text-green-400 flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-green-400"></div>
-                Voice service ready
-              </div>
-            )}
-            {vapiStatus === 'error' && (
-              <div className="mt-2 text-sm text-red-400 flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-red-400"></div>
-                {vapiError || 'Voice service error. Please refresh the page.'}
-              </div>
-            )}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+        <div className="min-w-0 space-y-6">
+          <motion.div {...fadeUp(0.06)}>
+            <StepIndicator steps={steps} stepState={stepState} />
           </motion.div>
 
-          {/* Resume Upload Section */}
-          <motion.section
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.05 }}
-            className="mb-8"
-          >
-            <h2 className="text-2xl font-semibold mb-4 text-white">
-              Upload Your Resume
-            </h2>
-            <div className="bg-gradient-to-r from-purple-500/10 to-blue-500/10 backdrop-blur-xl border border-white/10 rounded-2xl p-6">
-              
+          {/* Step 1: resume or job role */}
+          <motion.section {...fadeUp(0.1)} className="card p-5 sm:p-6" aria-labelledby="step-role-title">
+            <StepHeading
+              n={1}
+              state={stepState(0)}
+              id="step-role-title"
+              title="Resume or job role"
+              description="Upload your resume for questions about your own experience, or select a job role."
+            />
+
+            <div className="mt-6">
+              <h3 className="eyebrow mb-3">{parsedResume ? 'Your resume' : 'Upload your resume'}</h3>
               {!parsedResume ? (
-                <div className="text-center">
-                  <label className="cursor-pointer inline-flex flex-col items-center group">
-                    <div className="p-5 bg-blue-500/20 rounded-full mb-4 group-hover:bg-blue-500/30 transition-all duration-300">
-                      <DocumentArrowUpIcon className="h-10 w-10 text-blue-400" />
-                    </div>
-                    <span className="text-white font-medium mb-1">Upload Resume / CV</span>
-                    <span className="text-gray-400 text-sm">PDF or DOCX (Max 5MB)</span>
-                    <input
-                      type="file"
-                      accept=".pdf,.docx"
-                      onChange={(e) => handleResumeUpload(e.target.files[0])}
-                      className="hidden"
-                      disabled={uploadingResume}
-                    />
-                  </label>
-                  {uploadingResume && (
-                    <div className="mt-4 flex items-center justify-center gap-2">
-                      <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-                      <span className="text-sm text-gray-400">Analyzing resume...</span>
-                    </div>
-                  )}
-                </div>
+                <ResumeDropZone
+                  uploading={uploadingResume}
+                  fileName={resumeFile?.name}
+                  onFile={handleResumeUpload}
+                />
               ) : (
-                <div>
-                  <div className="flex items-center justify-between mb-4 pb-4 border-b border-white/10">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-green-500/20 rounded-lg">
-                        <DocumentTextIcon className="h-6 w-6 text-green-400" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-semibold text-white">
-                          {parsedResume.name || 'Resume Uploaded'}
-                        </h3>
-                        <p className="text-sm text-gray-400">{resumeFile?.name || 'Resume file'}</p>
-                      </div>
-                    </div>
-                    <button onClick={handleRemoveResume} className="p-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-400 transition">
-                      <XMarkIcon className="h-5 w-5" />
-                    </button>
-                  </div>
-                  
-                  {parsedResume.detectedJobRole && (
-                    <div className="bg-blue-500/10 rounded-lg p-3 mb-4">
-                      <p className="text-xs text-blue-400 mb-1">Detected Job Role</p>
-                      <p className="text-white font-medium">{parsedResume.detectedJobRole}</p>
-                      
-                    </div>
-                  )}
-                  
-                  {parsedResume.skills?.length > 0 && (
-                    <div className="bg-white/5 rounded-lg p-3 mb-4">
-                      <p className="text-xs text-gray-400 mb-2">Key Skills</p>
-                      <div className="flex flex-wrap gap-2">
-                        {parsedResume.skills.slice(0, 8).map((skill, i) => (
-                          <span key={i} className="px-2 py-1 bg-white/10 rounded-full text-xs text-gray-300">
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  
-                  <div className="mt-4 flex items-center gap-3 p-3 bg-blue-500/10 rounded-lg border border-blue-500/20">
-                    <input
-                      type="checkbox"
-                      id="useResumeContext"
-                      checked={useResumeContext}
-                      onChange={(e) => setUseResumeContext(e.target.checked)}
-                      className="w-4 h-4 rounded border-white/20 accent-blue-500"
-                    />
-                    <label htmlFor="useResumeContext" className="text-sm text-gray-300 cursor-pointer">
-                      Personalize interview questions based on my resume
-                    </label>
-                  </div>
-                </div>
+                <ParsedResumeCard
+                  resume={parsedResume}
+                  fileName={resumeFile?.name}
+                  onRemove={handleRemoveResume}
+                  useResumeContext={useResumeContext}
+                  onToggleContext={setUseResumeContext}
+                />
               )}
             </div>
+
+            {/* OR divider */}
+            {!parsedResume && (
+              <div className="my-6 flex items-center gap-4" aria-hidden="true">
+                <span className="h-px flex-1 bg-line" />
+                <span className="eyebrow">Or</span>
+                <span className="h-px flex-1 bg-line" />
+              </div>
+            )}
+
+            {/* Job role selection - only if no resume OR resume not using context */}
+            {(!parsedResume || !useResumeContext) && (
+              <div className={parsedResume ? 'mt-6' : ''}>
+                <h3 className="eyebrow mb-3">Select job role</h3>
+                {loadingRoles ? (
+                  <div className="panel flex items-center justify-center gap-3 py-10 text-sm text-subtle">
+                    <Spinner />
+                    Loading job roles...
+                  </div>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {jobRoles.map((role) => (
+                      <JobRoleCard
+                        key={role._id}
+                        role={role}
+                        selected={selectedRole === role._id}
+                        onClick={() => setSelectedRole(role._id)}
+                        getIconComponent={getIconComponent}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </motion.section>
 
-          {/* OR Divider */}
-          {!parsedResume && (
-            <div className="relative my-8">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-white/10"></div>
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-4 py-1.5 bg-white/10 rounded-full text-gray-400 text-xs uppercase tracking-wider">
-                  Or
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Job Role Selection - Only show if no resume OR resume not using context */}
-          {(!parsedResume || !useResumeContext) && (
-            <motion.section
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="mb-8"
-            >
-              <h2 className="text-2xl font-semibold mb-4 text-white">
-                Select Job Role
-              </h2>
-              {loadingRoles ? (
-                <div className="text-center text-gray-400 py-8">Loading job roles...</div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {jobRoles.map((role) => (
-                    <JobRoleCard
-                      key={role._id}
-                      role={role}
-                      selected={selectedRole === role._id}
-                      onClick={() => setSelectedRole(role._id)}
-                      getIconComponent={getIconComponent}
-                    />
-                  ))}
-                </div>
-              )}
-            </motion.section>
-          )}
-
-          {/* AI Interviewer Style */}
-          <motion.section
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="mb-8"
-          >
-            <h2 className="text-2xl font-semibold mb-4 text-white">
-              AI Interviewer Style
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Step 2: interviewer */}
+          <motion.section {...fadeUp(0.14)} className="card p-5 sm:p-6" aria-labelledby="step-style-title">
+            <StepHeading
+              n={2}
+              state={stepState(1)}
+              id="step-style-title"
+              title="AI interviewer style"
+              description="Each interviewer asks different questions and pushes in a different way."
+            />
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
               {interviewerStyles.map((style) => (
                 <PersonalityCard
                   key={style.id}
@@ -636,234 +472,521 @@ const InterviewConfig = () => {
             </div>
           </motion.section>
 
-          {/* Difficulty Level */}
-          <motion.section
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="mb-8"
-          >
-            <h2 className="text-2xl font-semibold mb-4 text-white">
-              Difficulty Level
-            </h2>
-            <DifficultySelector
-              selected={selectedDifficulty}
-              onChange={setSelectedDifficulty}
+          {/* Step 3: difficulty */}
+          <motion.section {...fadeUp(0.18)} className="card p-5 sm:p-6" aria-labelledby="step-difficulty-title">
+            <StepHeading
+              n={3}
+              state={stepState(2)}
+              id="step-difficulty-title"
+              title="Difficulty level"
+              description="How demanding the questions and follow-ups should be."
             />
+            <div className="mt-6">
+              <DifficultySelector
+                selected={selectedDifficulty}
+                onChange={setSelectedDifficulty}
+              />
+            </div>
           </motion.section>
-
-          {/* Session Preview */}
-          <AnimatePresence>
-            {sessionSummary && ((!parsedResume && selectedRole && selectedStyle) || (parsedResume && useResumeContext && selectedStyle)) && (
-              <motion.section
-                initial={{ opacity: 0, y: 20, height: 0 }}
-                animate={{ opacity: 1, y: 0, height: 'auto' }}
-                exit={{ opacity: 0, y: -20, height: 0 }}
-                transition={{ delay: 0.4 }}
-              >
-                <SessionPreview 
-                  summary={sessionSummary} 
-                  onBegin={handleBeginInterview}
-                  isStarting={isStartingInterview}
-                  isVapiReady={vapiStatus === 'ready'}
-                />
-              </motion.section>
-            )}
-          </AnimatePresence>
         </div>
-      </main>
+
+        {/* Step 4: summary + start */}
+        <motion.aside {...fadeUp(0.22)} className="xl:sticky xl:top-8" aria-labelledby="session-preview-title">
+          <SessionPreview
+            summary={canBegin ? sessionSummary : null}
+            roleLabel={usingResume ? (parsedResume.detectedJobRole || 'Your Profile') : (selectedRoleObj?.name || null)}
+            roleIcon={usingResume
+              ? <DocumentTextIcon className="h-5 w-5" />
+              : selectedRoleObj
+                ? getIconComponent(selectedRoleObj.iconName, 'h-5 w-5')
+                : <BriefcaseIcon className="h-5 w-5" />}
+            roleTone={usingResume ? 'accent' : selectedRoleObj ? toneFromGradient(selectedRoleObj.gradient) : null}
+            roleNote={usingResume ? 'Detected from your resume' : null}
+            styleName={selectedStyleObj?.name || null}
+            difficulty={selectedDifficulty}
+            stepState={stepState(3)}
+            hint={summaryHint}
+            onBegin={handleBeginInterview}
+            isStarting={isStartingInterview}
+            isVapiReady={vapiStatus === 'ready'}
+          />
+        </motion.aside>
+      </div>
+    </AppShell>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Presentational pieces
+// ---------------------------------------------------------------------------
+
+const STEP_MARKER = {
+  done: 'border border-accent/40 bg-accent/10 text-accent',
+  current: 'bg-accent text-accent-foreground shadow-accent-ring',
+  upcoming: 'border border-line-strong text-subtle'
+};
+
+// Round step marker: the step number, or a cyan check once the step is done.
+const StepMarker = ({ n, state, className = 'h-8 w-8' }) => (
+  <span
+    className={`relative flex shrink-0 items-center justify-center rounded-full font-display text-xs font-semibold transition-colors duration-300 ${STEP_MARKER[state]} ${className}`}
+  >
+    {state === 'done' ? (
+      <>
+        <CheckIcon className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+        <span className="sr-only">Step {n} done</span>
+      </>
+    ) : (
+      n
+    )}
+  </span>
+);
+
+// Four numbered circles joined by hairlines; the line turns cyan once the
+// step before it is done.
+const StepIndicator = ({ steps, stepState }) => (
+  <nav aria-label="Setup progress" className="card px-2 py-5 sm:px-6">
+    <ol className="grid grid-cols-4">
+      {steps.map((step, i) => {
+        const state = stepState(i);
+        const prevDone = i > 0 && stepState(i - 1) === 'done';
+        return (
+          <li
+            key={step.label}
+            className="relative flex min-w-0 flex-col items-center gap-2 px-1 text-center"
+            aria-current={state === 'current' ? 'step' : undefined}
+          >
+            {i > 0 && (
+              <span
+                aria-hidden="true"
+                className={`absolute left-[calc(-50%+26px)] right-[calc(50%+26px)] top-4 h-px transition-colors duration-500 ${
+                  prevDone ? 'bg-accent/50' : 'bg-line-strong'
+                }`}
+              />
+            )}
+            <StepMarker n={i + 1} state={state} />
+            <span
+              className={`max-w-full truncate text-xs font-medium sm:text-sm ${
+                state === 'upcoming' ? 'text-subtle' : 'text-foreground'
+              }`}
+            >
+              {step.label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  </nav>
+);
+
+const StepHeading = ({ n, state, id, title, description }) => (
+  <div className="flex items-start gap-3.5">
+    <StepMarker n={n} state={state} />
+    <div className="min-w-0 pt-1">
+      <h2 id={id} className="section-title">{title}</h2>
+      {description && <p className="mt-1 text-sm leading-relaxed text-subtle">{description}</p>}
+    </div>
+  </div>
+);
+
+const VoiceStatus = ({ status }) => {
+  if (status === 'initializing') {
+    return (
+      <span className="badge-amber" role="status">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber" />
+        Initializing voice service...
+      </span>
+    );
+  }
+  if (status === 'ready') {
+    return (
+      <span className="badge-good" role="status">
+        <span className="h-1.5 w-1.5 rounded-full bg-good" />
+        Voice service ready
+      </span>
+    );
+  }
+  if (status === 'error') {
+    return (
+      <span className="badge-coral" role="status">
+        <span className="h-1.5 w-1.5 rounded-full bg-coral" />
+        Voice service error
+      </span>
+    );
+  }
+  return null;
+};
+
+const CheckBadge = ({ className = 'top-3' }) => (
+  <span className={`absolute right-3 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-foreground ${className}`}>
+    <CheckIcon className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+  </span>
+);
+
+// Selectable option: a real <button aria-pressed> with the same cursor
+// spotlight as SpotlightCard (ui.jsx), built from spans so it stays valid
+// inside a button. Selected = cyan border + tint + ring + check badge.
+const OptionButton = ({ selected, onClick, className = '', checkClassName, children }) => {
+  const x = useMotionValue(-1000);
+  const y = useMotionValue(-1000);
+  const background = useMotionTemplate`radial-gradient(320px circle at ${x}px ${y}px, rgba(62, 207, 142, 0.08), transparent 70%)`;
+  const onMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    x.set(e.clientX - rect.left);
+    y.set(e.clientY - rect.top);
+  };
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      onMouseMove={onMouseMove}
+      aria-pressed={selected}
+      className={`group card card-hover relative w-full overflow-hidden text-left ${
+        selected ? 'border-accent/50 bg-accent/[0.06] ring-1 ring-accent/30 hover:border-accent/60' : ''
+      } ${className}`}
+    >
+      <motion.span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        style={{ background }}
+      />
+      <span className="relative block h-full">{children}</span>
+      {selected && <CheckBadge className={checkClassName} />}
+    </button>
+  );
+};
+
+// Resume drop zone: the transparent file input covers the whole area, so
+// clicking opens the picker and dropping a file lands on the same input.
+// While an upload is running the input is disabled; swallowing the drop then
+// stops the browser from opening the dropped file in place of the app.
+const ResumeDropZone = ({ uploading, fileName, onFile }) => {
+  const [dragging, setDragging] = useState(false);
+  const active = dragging || uploading;
+
+  return (
+    <div
+      className="relative"
+      onDragEnter={() => setDragging(true)}
+      onDragLeave={() => setDragging(false)}
+      onDragOver={(e) => {
+        if (uploading) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        setDragging(false);
+        if (uploading) e.preventDefault();
+      }}
+    >
+      <input
+        id="resume-upload"
+        type="file"
+        accept=".pdf,.docx"
+        onChange={(e) => onFile(e.target.files[0])}
+        disabled={uploading}
+        aria-describedby="resume-upload-hint"
+        className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:pointer-events-none"
+      />
+      <div
+        className={`flex flex-col items-center rounded-2xl border border-dashed px-6 py-9 text-center transition-colors duration-300 peer-hover:border-accent/40 peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background ${
+          active ? 'border-accent/60 bg-accent/[0.04]' : 'border-line-strong bg-white/[0.02]'
+        } ${uploading ? 'cursor-wait' : ''}`}
+      >
+        <span
+          className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl border transition-colors duration-300 ${
+            active ? 'border-accent/30 bg-accent/10 text-accent' : 'border-line-strong bg-white/[0.03] text-muted'
+          }`}
+        >
+          {uploading ? <Spinner className="h-5 w-5" /> : <DocumentArrowUpIcon className="h-6 w-6" />}
+        </span>
+        {uploading ? (
+          <>
+            <span className="font-medium text-foreground">Analyzing resume...</span>
+            <span className="mt-1 max-w-full truncate text-sm text-subtle">{fileName}</span>
+          </>
+        ) : (
+          <>
+            <label htmlFor="resume-upload" className="font-medium text-foreground">
+              Upload resume / CV
+            </label>
+            <span id="resume-upload-hint" className="mt-1 text-sm text-subtle">
+              Drop a file here or click to browse · PDF or DOCX (max 5MB)
+            </span>
+          </>
+        )}
+      </div>
     </div>
   );
 };
 
-// Updated Job Role Card Component
-const JobRoleCard = ({ role, selected, onClick, getIconComponent }) => {
-  return (
-    <motion.div
-      whileHover={{ scale: 1.05, y: -5 }}
-      whileTap={{ scale: 0.98 }}
-      onClick={onClick}
-      className={`relative cursor-pointer group`}
-    >
-      {selected && (
-        <div className={`absolute -inset-0.5 bg-gradient-to-r ${role.gradient} rounded-2xl blur opacity-75 group-hover:opacity-100 transition duration-300`}></div>
-      )}
-      
-      <div className={`relative bg-white/5 backdrop-blur-xl border-2 rounded-2xl p-6 transition-all duration-300 ${
-        selected 
-          ? `border-transparent shadow-2xl` 
-          : 'border-white/10 hover:border-white/20'
-      }`}>
-        <div className={`inline-flex p-3 rounded-xl bg-gradient-to-r ${role.gradient} mb-3`}>
-          {getIconComponent(role.iconName, "h-8 w-8 text-white")}
-        </div>
-        <h3 className="text-lg font-semibold text-white mb-1">
-          {role.name}
-        </h3>
-        <p className="text-gray-400 text-sm">
-          {role.description}
-        </p>
-        
-        {selected && (
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            className="absolute top-3 right-3 h-6 w-6 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center"
-          >
-            <svg className="h-4 w-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-            </svg>
-          </motion.div>
-        )}
+const ParsedResumeCard = ({ resume, fileName, onRemove, useResumeContext, onToggleContext }) => (
+  <div className="overflow-hidden rounded-2xl border border-line bg-white/[0.02]">
+    <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+        <DocumentTextIcon className="h-5 w-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium text-foreground">{resume.name || 'Resume uploaded'}</p>
+        <p className="truncate text-sm text-subtle">{fileName || 'Resume file'}</p>
       </div>
-    </motion.div>
+      <span className="badge-good hidden shrink-0 sm:inline-flex">
+        <CheckIcon className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
+        Parsed
+      </span>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="btn-icon shrink-0 hover:bg-coral/10 hover:text-coral"
+        aria-label="Remove resume"
+        title="Remove resume"
+      >
+        <XMarkIcon className="h-5 w-5" />
+      </button>
+    </div>
+
+    <div className="space-y-5 p-4">
+      {resume.detectedJobRole && (
+        <div>
+          <p className="eyebrow mb-1.5">Detected job role</p>
+          <p className="font-display text-lg font-semibold tracking-[-0.01em] text-foreground">{resume.detectedJobRole}</p>
+        </div>
+      )}
+
+      {resume.skills?.length > 0 && (
+        <div>
+          <p className="eyebrow mb-2">Key skills</p>
+          <div className="flex flex-wrap gap-1.5">
+            {resume.skills.slice(0, 8).map((skill, i) => (
+              <span key={i} className="badge-neutral">
+                {skill}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Same checkbox as before, drawn as a switch */}
+      <label
+        htmlFor="useResumeContext"
+        className="flex min-h-[52px] cursor-pointer items-center justify-between gap-4 rounded-xl border border-line bg-white/[0.02] px-4 py-3 transition-colors hover:border-line-strong"
+      >
+        <span className="text-sm font-medium text-foreground">
+          Personalize interview questions based on my resume
+        </span>
+        <span className="relative inline-flex h-6 w-11 shrink-0">
+          <input
+            type="checkbox"
+            id="useResumeContext"
+            checked={useResumeContext}
+            onChange={(e) => onToggleContext(e.target.checked)}
+            className="peer sr-only"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full border border-line-strong bg-white/[0.06] transition-colors duration-200 peer-checked:border-accent/60 peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute left-1 top-1 h-4 w-4 rounded-full bg-muted transition-transform duration-200 peer-checked:translate-x-5 peer-checked:bg-accent-foreground"
+          />
+        </span>
+      </label>
+    </div>
+  </div>
+);
+
+// Job role option card
+const JobRoleCard = ({ role, selected, onClick, getIconComponent }) => {
+  const t = toneClasses(toneFromGradient(role.gradient));
+  return (
+    <OptionButton selected={selected} onClick={onClick} className="p-4">
+      <span className="flex items-start gap-3.5">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${t.soft} ${t.text}`}>
+          {getIconComponent(role.iconName, 'h-5 w-5')}
+        </span>
+        <span className="min-w-0 flex-1 pr-6 pt-0.5">
+          <span className="block font-medium leading-snug text-foreground">{role.name}</span>
+          {role.description && <span className="mt-1 block text-sm leading-snug text-subtle">{role.description}</span>}
+        </span>
+      </span>
+    </OptionButton>
   );
 };
 
-// Personality Card Component
+// Interviewer personality option card
 const PersonalityCard = ({ style, selected, onClick }) => {
+  const persona = personaFor(style.name);
+  const t = toneClasses(persona.tone);
+  const Icon = persona.icon;
   return (
-    <motion.div
-      whileHover={{ scale: 1.05, y: -5 }}
-      whileTap={{ scale: 0.98 }}
-      onClick={onClick}
-      className="relative cursor-pointer group"
-    >
-      {selected && (
-        <div className={`absolute -inset-0.5 bg-gradient-to-r ${style.gradient} rounded-2xl blur opacity-75 group-hover:opacity-100 transition duration-300`}></div>
-      )}
-      
-      <div className={`relative bg-white/5 backdrop-blur-xl border-2 rounded-2xl p-5 transition-all duration-300 h-full ${
-        selected 
-          ? 'border-transparent shadow-2xl' 
-          : 'border-white/10 hover:border-white/20'
-      }`}>
-        <div className={`inline-flex p-2.5 rounded-lg bg-gradient-to-r ${style.gradient} mb-3`}>
-          {style.icon}
-        </div>
-        <h3 className="text-base font-semibold text-white mb-2">
-          {style.name}
-        </h3>
-        <p className="text-gray-400 text-sm leading-relaxed">
-          {style.description}
-        </p>
-        
-        {selected && (
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            className="absolute top-3 right-3 h-5 w-5 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center"
-          >
-            <svg className="h-3 w-3 text-white" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-            </svg>
-          </motion.div>
-        )}
-      </div>
-    </motion.div>
+    <OptionButton selected={selected} onClick={onClick} className="p-4">
+      <span className="flex items-start gap-3.5">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${t.soft} ${t.text}`}>
+          <Icon className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1 pr-6 pt-0.5">
+          <span className="block font-medium leading-snug text-foreground">{style.name}</span>
+          {persona.role && <span className={`mt-0.5 block text-xs font-medium ${t.text}`}>{persona.role}</span>}
+          <span className="mt-2 block text-sm leading-snug text-subtle">{style.description}</span>
+        </span>
+      </span>
+    </OptionButton>
+  );
+};
+
+const DIFFICULTY_LEVELS = { easy: 1, medium: 2, hard: 3 };
+
+// 1–3 rising bars in the difficulty tone
+const LevelBars = ({ difficulty, className = 'h-5 gap-1', barClassName = 'w-1.5' }) => {
+  const t = difficultyClasses(difficulty);
+  const level = DIFFICULTY_LEVELS[difficulty] || 0;
+  return (
+    <span className={`flex shrink-0 items-end ${className}`} aria-hidden="true">
+      {[1, 2, 3].map((n) => (
+        <span
+          key={n}
+          className={`rounded-sm ${barClassName} ${n <= level ? t.bar : 'bg-white/10'}`}
+          style={{ height: `${30 + n * 23}%` }}
+        />
+      ))}
+    </span>
   );
 };
 
 // Difficulty Selector Component
 const DifficultySelector = ({ selected, onChange }) => {
   const difficulties = [
-    { id: 'easy', label: 'Easy', color: 'from-green-500 to-emerald-500' },
-    { id: 'medium', label: 'Medium', color: 'from-yellow-500 to-orange-500' },
-    { id: 'hard', label: 'Hard', color: 'from-red-500 to-pink-500' }
+    { id: 'easy', label: 'Easy' },
+    { id: 'medium', label: 'Medium' },
+    { id: 'hard', label: 'Hard' }
   ];
 
   return (
-    <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6">
-      <div className="grid grid-cols-3 gap-4">
-        {difficulties.map((difficulty) => (
-          <motion.button
-            key={difficulty.id}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => onChange(difficulty.id)}
-            className={`relative py-4 px-3 sm:px-6 rounded-xl font-semibold transition-all duration-300 ${
-              selected === difficulty.id
-                ? `bg-gradient-to-r ${difficulty.color} text-white shadow-xl`
-                : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            {difficulty.label}
-            
-            {selected === difficulty.id && (
-              <motion.div
-                layoutId="difficulty-indicator"
-                className="absolute inset-0 bg-gradient-to-r from-white/20 to-transparent rounded-xl"
-                transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
-              />
-            )}
-          </motion.button>
-        ))}
-      </div>
+    <div className="grid grid-cols-3 gap-3" role="group" aria-label="Difficulty level">
+      {difficulties.map((difficulty) => (
+        <OptionButton
+          key={difficulty.id}
+          selected={selected === difficulty.id}
+          onClick={() => onChange(difficulty.id)}
+          className="px-4 py-4 sm:px-5"
+          checkClassName="top-3 sm:top-1/2 sm:-translate-y-1/2"
+        >
+          <span className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+            <LevelBars difficulty={difficulty.id} />
+            <span className="font-medium text-foreground">{difficulty.label}</span>
+          </span>
+        </OptionButton>
+      ))}
     </div>
   );
 };
 
-// Session Preview Component
-const SessionPreview = ({ summary, onBegin, isStarting, isVapiReady }) => {
+const SummaryRow = ({ label, tileClassName, icon, value, note }) => (
+  <li className="flex items-center gap-3 py-3.5">
+    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tileClassName}`}>{icon}</span>
+    <span className="min-w-0 flex-1">
+      <span className="eyebrow block">{label}</span>
+      {value ? (
+        <span className="mt-1 block truncate font-medium text-foreground">{value}</span>
+      ) : (
+        <span className="mt-1 block text-sm text-subtle">Not selected</span>
+      )}
+      {note && <span className="block truncate text-xs text-subtle">{note}</span>}
+    </span>
+  </li>
+);
+
+// Session summary + the single start button
+const SessionPreview = ({
+  summary,
+  roleLabel,
+  roleIcon,
+  roleTone,
+  roleNote,
+  styleName,
+  difficulty,
+  stepState,
+  hint,
+  onBegin,
+  isStarting,
+  isVapiReady
+}) => {
+  const role = summary?.role || roleLabel;
+  const style = summary?.style || styleName;
+  const persona = personaFor(style);
+  const PersonaIcon = persona.icon;
+  const roleT = toneClasses(roleTone);
+  const personaT = toneClasses(persona.tone);
+  const difficultyT = difficultyClasses(difficulty);
+  const emptyTile = 'border border-dashed border-line-strong text-faint';
+  // Not ready yet: draw the disabled button as a neutral slot rather than a faded cyan one.
+  const disabledLook = !summary
+    ? 'disabled:bg-none disabled:bg-white/[0.04] disabled:text-subtle disabled:opacity-100 disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-line-strong'
+    : isStarting
+      ? 'disabled:opacity-80'
+      : '';
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6"
-    >
-      <div className="flex items-start justify-between mb-4">
-        <div>
-          <h2 className="text-2xl font-semibold mb-2 text-white">
-            Session Preview
-          </h2>
-          <div className="flex items-center space-x-2 text-sm">
-            <span className="px-3 py-1 bg-blue-500/20 text-blue-400 rounded-full font-medium">
-              {summary.role}
-            </span>
-            <ArrowRightIcon className="h-4 w-4 text-gray-400" />
-            <span className="px-3 py-1 bg-purple-500/20 text-purple-400 rounded-full font-medium">
-              {summary.style}
-            </span>
-            <ArrowRightIcon className="h-4 w-4 text-gray-400" />
-            <span className="px-3 py-1 bg-pink-500/20 text-pink-400 rounded-full font-medium">
-              {summary.difficulty}
-            </span>
-          </div>
-        </div>
+    <div className="card-raised p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <StepMarker n={4} state={stepState} />
+        <h2 id="session-preview-title" className="section-title">Session preview</h2>
       </div>
 
-      <p className="text-gray-300 mb-6 leading-relaxed">
-        {summary.description}
-      </p>
+      <ul className="mt-3 divide-y divide-line">
+        <SummaryRow
+          label="Role"
+          tileClassName={role ? `${roleT.soft} ${roleT.text}` : emptyTile}
+          icon={roleIcon}
+          value={role}
+          note={role ? roleNote : null}
+        />
+        <SummaryRow
+          label="Interviewer"
+          tileClassName={style ? `${personaT.soft} ${personaT.text}` : emptyTile}
+          icon={<PersonaIcon className="h-5 w-5" />}
+          value={style}
+          note={style ? persona.role : null}
+        />
+        <SummaryRow
+          label="Difficulty"
+          tileClassName={difficultyT.soft}
+          icon={<LevelBars difficulty={difficulty} className="h-4 gap-0.5" barClassName="w-1" />}
+          value={summary?.difficulty || difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}
+        />
+      </ul>
 
-      <motion.button
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
+      {summary?.description && (
+        <p className="mt-1 border-t border-line pt-4 text-sm leading-relaxed text-muted">
+          {summary.description}
+        </p>
+      )}
+
+      <button
+        type="button"
         onClick={onBegin}
-        disabled={isStarting || !isVapiReady}
-        className={`w-full bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold py-4 px-6 rounded-xl shadow-lg shadow-blue-500/25 transition-all duration-300 flex items-center justify-center space-x-2 group ${
-          (isStarting || !isVapiReady) ? 'opacity-50 cursor-not-allowed' : 'hover:from-blue-600 hover:to-purple-700'
-        }`}
+        disabled={!summary || isStarting || !isVapiReady}
+        className={`btn-primary btn-lg mt-6 w-full ${disabledLook}`}
       >
         {isStarting ? (
           <>
-            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-            <span>Starting Interview...</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0 animate-spin">
+              <circle cx="12" cy="12" r="9" fill="none" strokeWidth="2.5" className="stroke-accent-foreground/25" />
+              <path d="M21 12a9 9 0 0 0-9-9" fill="none" strokeWidth="2.5" strokeLinecap="round" className="stroke-accent-foreground" />
+            </svg>
+            Starting interview...
           </>
         ) : (
           <>
-            <span>Begin Interview</span>
-            <ArrowRightIcon className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
+            Begin interview
+            <ArrowRightIcon className="h-5 w-5" />
           </>
         )}
-      </motion.button>
-      
-      {!isVapiReady && !isStarting && (
-        <p className="text-xs text-yellow-400 text-center mt-3">
-          Voice service is initializing. Please wait a moment...
-        </p>
+      </button>
+
+      {hint && (
+        <p className={`mt-3 text-center text-xs leading-relaxed ${summary ? 'text-amber' : 'text-subtle'}`}>{hint}</p>
       )}
-    </motion.div>
+    </div>
   );
 };
 

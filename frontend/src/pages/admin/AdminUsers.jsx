@@ -1,34 +1,63 @@
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useConfirm } from '../../context/DialogProvider';
-import MobileNav from '../../components/MobileNav';
-import { 
-  UserGroupIcon,
-  ShieldCheckIcon,
-  UsersIcon,
-  MagnifyingGlassIcon,
-  PlusIcon,
-  PencilSquareIcon,
-  TrashIcon,
-  ArrowRightOnRectangleIcon,
+import {
+  CheckCircleIcon,
   LockClosedIcon,
   LockOpenIcon,
-  ChartBarIcon,
-  DocumentTextIcon,
-  MicrophoneIcon,
-  HomeIcon,
-  Cog6ToothIcon,
-  BriefcaseIcon
+  MagnifyingGlassIcon,
+  NoSymbolIcon,
+  PencilSquareIcon,
+  PlusIcon,
+  ShieldCheckIcon,
+  TrashIcon,
+  UsersIcon,
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import adminService from '../../services/adminService';
+import AppShell from '../../components/AppShell';
+import { ContinuousTabs, EmptyState, Modal, PageHeader, Spinner, StatCard } from '../../components/ui';
+import { statusClasses } from '../../constants/theme';
 
 const emptyForm = {
   name: '',
   email: '',
   password: '',
   role: 'user'
+};
+
+const EASE = [0.22, 1, 0.36, 1];
+
+const fadeUp = (delay = 0) => ({
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.6, ease: EASE, delay },
+});
+
+// Same three values as the original role <select>.
+const ROLE_TABS = [
+  { id: 'all', label: 'All roles' },
+  { id: 'admin', label: 'Admin' },
+  { id: 'user', label: 'User' },
+];
+
+const roleBadge = (role) => (role === 'admin' ? 'badge-sky' : 'badge-neutral');
+
+const UserAvatar = ({ name }) => (
+  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface-2 text-sm font-medium text-foreground">
+    {name?.charAt(0) || 'U'}
+  </span>
+);
+
+const StatusBadge = ({ status }) => {
+  const s = statusClasses(status || 'active');
+  return (
+    <span className={`${s.badge} capitalize`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
+      {status || 'active'}
+    </span>
+  );
 };
 
 const AdminUsers = () => {
@@ -46,15 +75,6 @@ const AdminUsers = () => {
   const [activeUserId, setActiveUserId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
-
-   const navigationItems = [
-    { name: 'Analytics', icon: <ChartBarIcon className="h-5 w-5" />, path: '/admin' },
-    { name: 'Users', icon: <UserGroupIcon className="h-5 w-5" />, path: '/admin/users', active: true },
-    { name: 'Interviews', icon: <DocumentTextIcon className="h-5 w-5" />, path: '/admin/interviews' },
-    { name: 'Job Roles', icon: <BriefcaseIcon className="h-5 w-5" />, path: '/admin/job-roles' },
-    { name: 'Vapi Settings', icon: <MicrophoneIcon className="h-5 w-5" />, path: '/admin/vapi-settings' },
-    { name: 'Profile', icon: <HomeIcon className="h-5 w-5" />, path: '/profile' },
-  ];
 
   useEffect(() => {
     if (!user || user.role !== 'admin') {
@@ -185,369 +205,283 @@ const AdminUsers = () => {
 
   if (loading) {
     return (
-      <div className="fixed inset-0 bg-[#0A0F1E] flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-gray-400 mt-4">Loading users...</p>
+      <AppShell onLogout={handleLogout}>
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+          <Spinner className="h-8 w-8" />
+          <p className="eyebrow">Loading users…</p>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
-  return (
-    <div className="fixed inset-0 bg-[#0A0F1E] text-white flex overflow-hidden">
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
-      </div>
+  const formatCreated = (item) => (item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Unknown');
 
-      <MobileNav
-        items={navigationItems}
-        user={user}
-        onLogout={handleLogout}
-        headerIcon={<ShieldCheckIcon className="h-6 w-6 text-white" />}
-        headerTitle="Admin Console"
-      />
+  // What the form held when it was opened (same values openCreate / openEdit set).
+  const editedUser = editOpen ? users.find((item) => item._id === activeUserId) : null;
+  const pristineForm = editOpen
+    ? editedUser && { name: editedUser.name || '', email: editedUser.email || '', role: editedUser.role || 'user', password: '' }
+    : emptyForm;
+  const formDirty = !pristineForm || Object.keys(emptyForm).some((key) => formState[key] !== pristineForm[key]);
 
-      <motion.aside
-        initial={{ x: -300 }}
-        animate={{ x: 0 }}
-        transition={{ duration: 0.5 }}
-        className="hidden md:flex w-64 border-r border-white/10 bg-white/5 backdrop-blur-xl flex-col relative z-10 flex-shrink-0"
+  // The shared Modal also closes on Escape and on a backdrop click. The original
+  // dialog only closed from its buttons, so those two are ignored while there are
+  // unsaved edits (closeModal resets the form). The X and Cancel buttons still close.
+  const handleModalClose = (event) => {
+    const fromButton = event?.currentTarget?.tagName === 'BUTTON';
+    if (!fromButton && formDirty) return;
+    closeModal();
+  };
+
+  // Row actions, shared by the desktop table and the mobile list.
+  const rowActions = (item) => (
+    <div className="inline-flex items-center">
+      <button
+        type="button"
+        onClick={() => openEdit(item)}
+        title="Edit user"
+        aria-label={`Edit ${item.name || 'user'}`}
+        className="btn-icon"
       >
-        <div className="p-6 border-b border-white/10">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg">
-              <ShieldCheckIcon className="h-6 w-6 text-white" />
-            </div>
-            <span className="text-xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-              Admin Console
-            </span>
+        <PencilSquareIcon className="h-[18px] w-[18px]" />
+      </button>
+      <button
+        type="button"
+        onClick={() => handleStatusToggle(item)}
+        title={item.status === 'suspended' ? 'Activate user' : 'Suspend user'}
+        aria-label={`${item.status === 'suspended' ? 'Activate' : 'Suspend'} ${item.name || 'user'}`}
+        className="btn-icon"
+      >
+        {item.status === 'suspended'
+          ? <LockOpenIcon className="h-[18px] w-[18px]" />
+          : <LockClosedIcon className="h-[18px] w-[18px]" />}
+      </button>
+      <button
+        type="button"
+        onClick={() => handleDelete(item._id)}
+        disabled={deletingId === item._id}
+        title="Delete user"
+        aria-label={`Delete ${item.name || 'user'}`}
+        className="btn-icon hover:bg-coral/10 hover:text-coral"
+      >
+        {deletingId === item._id ? <Spinner className="h-4 w-4" /> : <TrashIcon className="h-[18px] w-[18px]" />}
+      </button>
+    </div>
+  );
+
+  return (
+    <AppShell onLogout={handleLogout}>
+      <motion.div {...fadeUp(0)}>
+        <PageHeader
+          eyebrow="Admin"
+          title="Users"
+          subtitle="Create, update, and manage access for your users."
+          actions={
+            <button type="button" onClick={openCreate} className="btn-primary">
+              <PlusIcon className="h-4 w-4" />
+              New user
+            </button>
+          }
+        />
+      </motion.div>
+
+      {/* Headline numbers */}
+      <motion.div {...fadeUp(0.06)} className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Total users" value={userStats.total} hint={`${userStats.activeUsers} active`} icon={UsersIcon} tone="accent" />
+        <StatCard label="Admins" value={userStats.admins} icon={ShieldCheckIcon} tone="sky" />
+        <StatCard
+          label="Active"
+          value={userStats.activeUsers}
+          hint={`Out of ${userStats.total}`}
+          icon={CheckCircleIcon}
+          tone="good"
+          valueClassName="text-good"
+        />
+        <StatCard
+          label="Suspended"
+          value={userStats.suspendedUsers}
+          hint={`Out of ${userStats.total}`}
+          icon={NoSymbolIcon}
+          tone="coral"
+          valueClassName={userStats.suspendedUsers > 0 ? 'text-coral' : 'text-foreground'}
+        />
+      </motion.div>
+
+      {/* Directory */}
+      <motion.div {...fadeUp(0.12)} className="card overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative w-full lg:max-w-sm">
+            <label htmlFor="user-search" className="sr-only">Search users</label>
+            <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
+            <input
+              id="user-search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by name or email"
+              className="input pl-10"
+            />
           </div>
+          <ContinuousTabs
+            tabs={ROLE_TABS}
+            value={roleFilter}
+            onChange={setRoleFilter}
+            layoutId="admin-users-role"
+            ariaLabel="Filter by role"
+            className="self-start lg:self-auto"
+          />
         </div>
 
-        <nav className="flex-1 p-4 space-y-2">
-          {navigationItems.map((item, index) => (
-            <motion.button
-              key={item.name}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.1 }}
-              onClick={() => navigate(item.path)}
-              className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-300 ${
-                item.active
-                  ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg shadow-blue-500/20'
-                  : 'text-gray-400 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              {item.icon}
-              <span className="font-medium">{item.name}</span>
-            </motion.button>
-          ))}
-        </nav>
-
-        <div className="p-4 border-t border-white/10">
-          <div className="bg-white/5 rounded-xl p-4 mb-3">
-            <div className="flex items-center space-x-3 mb-3">
-              <div className="h-10 w-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-                <span className="text-white font-bold text-sm">
-                  {user?.name?.charAt(0) || 'A'}
-                </span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-white font-medium text-sm truncate">
-                  {user?.name || 'Admin'}
-                </p>
-                <p className="text-gray-400 text-xs truncate">
-                  {user?.email || 'admin@example.com'}
-                </p>
-              </div>
-            </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center space-x-2 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300"
-            >
-              <ArrowRightOnRectangleIcon className="h-4 w-4" />
-              <span>Logout</span>
-            </motion.button>
+        {error && (
+          <div className="mx-4 mt-4 rounded-xl border border-coral/30 bg-coral/[0.08] px-4 py-3 text-sm text-coral sm:mx-6" role="alert">
+            {error}
           </div>
-        </div>
-      </motion.aside>
+        )}
 
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto relative z-10 pt-14 md:pt-0">
-        <div className="max-w-6xl mx-auto px-6 py-10">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div>
-              <p className="text-sm uppercase tracking-[0.3em] text-blue-300/70">User Management</p>
-              <h1 className="text-3xl md:text-4xl font-semibold mt-2">Users</h1>
-              <p className="text-gray-400 mt-2">Create, update, and manage access for your users.</p>
-            </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={openCreate}
-              className="inline-flex items-center justify-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl text-white font-medium shadow-lg shadow-blue-500/25"
-            >
-              <PlusIcon className="h-5 w-5" />
-              <span>New User</span>
-            </motion.button>
-          </div>
-
-          {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-10">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-400">Total Users</p>
-                  <p className="text-3xl font-semibold mt-2">{userStats.total}</p>
-                </div>
-                <UsersIcon className="h-8 w-8 text-blue-400" />
-              </div>
-              <p className="text-xs text-gray-500 mt-2">{userStats.activeUsers} active</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-400">Admins</p>
-                  <p className="text-3xl font-semibold mt-2">{userStats.admins}</p>
-                </div>
-                <ShieldCheckIcon className="h-8 w-8 text-purple-400" />
-              </div>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-400">Active</p>
-                  <p className="text-3xl font-semibold text-green-400 mt-2">{userStats.activeUsers}</p>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-400">Suspended</p>
-                  <p className="text-3xl font-semibold text-red-400 mt-2">{userStats.suspendedUsers}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-10 rounded-2xl border border-white/10 bg-white/5 p-6">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div className="relative w-full md:max-w-sm">
-                <MagnifyingGlassIcon className="h-5 w-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search by name or email"
-                  className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#0F1428] border border-white/10 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                />
-              </div>
-              <div className="flex items-center gap-3">
-                <select
-                  value={roleFilter}
-                  onChange={(event) => setRoleFilter(event.target.value)}
-                  className="px-4 py-2 rounded-xl bg-[#0F1428] border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                >
-                  <option value="all">All Roles</option>
-                  <option value="admin">Admin</option>
-                  <option value="user">User</option>
-                </select>
-              </div>
-            </div>
-
-            {error && (
-              <div className="mt-4 bg-red-500/10 border border-red-500/20 text-red-300 px-4 py-3 rounded-xl text-sm">
-                {error}
-              </div>
-            )}
-
-            <div className="mt-6 overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+        {users.length === 0 ? (
+          <EmptyState icon={UsersIcon} title="No users found." body="Try a different search or role filter." />
+        ) : (
+          <>
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-gray-400 border-b border-white/10">
-                    <th className="pb-3 font-medium">User</th>
-                    <th className="pb-3 font-medium">Role</th>
-                    <th className="pb-3 font-medium">Status</th>
-                    <th className="pb-3 font-medium">Auth</th>
-                    <th className="pb-3 font-medium">Created</th>
-                    <th className="pb-3 font-medium text-right">Actions</th>
+                  <tr className="table-head">
+                    <th scope="col" className="px-6 py-3 font-semibold">User</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Role</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Status</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Auth</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Created</th>
+                    <th scope="col" className="px-6 py-3 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {users.map((item) => (
-                    <tr key={item._id} className="border-b border-white/5">
-                      <td className="py-4">
+                    <tr key={item._id} className="table-row">
+                      <td className="max-w-[280px] px-6 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 rounded-full bg-gradient-to-r from-blue-500/70 to-purple-500/70 flex items-center justify-center">
-                            <span className="text-sm font-semibold">{item.name?.charAt(0) || 'U'}</span>
-                          </div>
-                          <div>
-                            <p className="text-white font-medium">{item.name}</p>
-                            <p className="text-gray-400 text-xs">{item.email}</p>
+                          <UserAvatar name={item.name} />
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-foreground">{item.name}</p>
+                            <p className="truncate text-xs text-subtle">{item.email}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="py-4">
-                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          item.role === 'admin'
-                            ? 'bg-purple-500/20 text-purple-200'
-                            : 'bg-blue-500/20 text-blue-200'
-                        }`}>
-                          {item.role}
-                        </span>
+                      <td className="px-4 py-3">
+                        <span className={`${roleBadge(item.role)} capitalize`}>{item.role}</span>
                       </td>
-                      <td className="py-4">
-                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          item.status === 'suspended'
-                            ? 'bg-red-500/20 text-red-200'
-                            : 'bg-emerald-500/20 text-emerald-200'
-                        }`}>
-                          {item.status || 'active'}
-                        </span>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={item.status} />
                       </td>
-                      <td className="py-4 text-gray-300 capitalize">{item.authProvider || 'local'}</td>
-                      <td className="py-4 text-gray-300">
-                        {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Unknown'}
-                      </td>
-                      <td className="py-4 text-right">
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            onClick={() => openEdit(item)}
-                            title="Edit user"
-                            className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-gray-200"
-                          >
-                            <PencilSquareIcon className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => handleStatusToggle(item)}
-                            title={item.status === 'suspended' ? 'Activate user' : 'Suspend user'}
-                            className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-gray-200"
-                          >
-                            {item.status === 'suspended'
-                              ? <LockOpenIcon className="h-4 w-4" />
-                              : <LockClosedIcon className="h-4 w-4" />}
-                          </button>
-                          <button
-                            onClick={() => handleDelete(item._id)}
-                            disabled={deletingId === item._id}
-                            title="Delete user"
-                            className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-red-300 disabled:opacity-50"
-                          >
-                            <TrashIcon className="h-4 w-4" />
-                          </button>
-                        </div>
+                      <td className="px-4 py-3 capitalize text-muted">{item.authProvider || 'local'}</td>
+                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted">{formatCreated(item)}</td>
+                      <td className="px-6 py-1.5 text-right">
+                        <div className="-mr-3">{rowActions(item)}</div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-
-              {users.length === 0 && (
-                <div className="text-center text-gray-400 py-10">No users found.</div>
-              )}
             </div>
+
+            {/* Mobile list */}
+            <ul className="divide-y divide-line md:hidden">
+              {users.map((item) => (
+                <li key={item._id} className="px-4 pb-2 pt-4">
+                  <div className="flex items-start gap-3">
+                    <UserAvatar name={item.name} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-foreground">{item.name}</p>
+                      <p className="truncate text-xs text-subtle">{item.email}</p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <span className={`${roleBadge(item.role)} capitalize`}>{item.role}</span>
+                        <StatusBadge status={item.status} />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-3 pl-12">
+                    <span className="min-w-0 truncate text-xs text-subtle">
+                      <span className="capitalize">{item.authProvider || 'local'}</span>
+                      <span className="text-faint"> · </span>
+                      <span className="tabular-nums">{formatCreated(item)}</span>
+                    </span>
+                    <div className="-mr-3 shrink-0">{rowActions(item)}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </motion.div>
+
+      {/* Create / edit */}
+      <Modal
+        open={createOpen || editOpen}
+        onClose={handleModalClose}
+        title={createOpen ? 'Create user' : 'Edit user'}
+        description={createOpen ? 'Add an account and choose its role.' : 'Update account details or set a new password.'}
+        footer={
+          <>
+            <button type="button" onClick={closeModal} className="btn-secondary">
+              Cancel
+            </button>
+            <button type="button" onClick={handleSave} disabled={saving} className="btn-primary">
+              {saving ? 'Saving…' : createOpen ? 'Create user' : 'Save changes'}
+            </button>
+          </>
+        }
+      >
+        {error && (
+          <div className="mb-5 rounded-xl border border-coral/30 bg-coral/[0.08] px-4 py-3 text-sm text-coral" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="user-form-name" className="label">Name</label>
+            <input
+              id="user-form-name"
+              value={formState.name}
+              onChange={(event) => setFormState({ ...formState, name: event.target.value })}
+              className="input"
+            />
+          </div>
+          <div>
+            <label htmlFor="user-form-email" className="label">Email</label>
+            <input
+              id="user-form-email"
+              value={formState.email}
+              onChange={(event) => setFormState({ ...formState, email: event.target.value })}
+              className="input"
+            />
+          </div>
+          <div>
+            <label htmlFor="user-form-password" className="label">
+              {createOpen ? 'Password' : 'Password (optional)'}
+            </label>
+            <input
+              id="user-form-password"
+              type="password"
+              value={formState.password}
+              onChange={(event) => setFormState({ ...formState, password: event.target.value })}
+              className="input"
+            />
+            {!createOpen && <p className="help-text">Leave blank to keep the current password.</p>}
+          </div>
+          <div>
+            <label htmlFor="user-form-role" className="label">Role</label>
+            <select
+              id="user-form-role"
+              value={formState.role}
+              onChange={(event) => setFormState({ ...formState, role: event.target.value })}
+              className="input"
+            >
+              <option value="user">User</option>
+              <option value="admin">Admin</option>
+            </select>
           </div>
         </div>
-      </main>
-
-      {/* Modal */}
-      <AnimatePresence>
-        {(createOpen || editOpen) && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 flex items-center justify-center z-50"
-          >
-            <motion.div
-              initial={{ y: 30, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 30, opacity: 0 }}
-              className="w-full max-w-lg bg-[#10162A] border border-white/10 rounded-2xl p-6"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-semibold">
-                  {createOpen ? 'Create User' : 'Edit User'}
-                </h2>
-                <button onClick={closeModal} className="text-gray-400 hover:text-white">Close</button>
-              </div>
-
-              <div className="mt-6 space-y-4">
-                <div>
-                  <label className="text-xs text-gray-400">Name</label>
-                  <input
-                    value={formState.name}
-                    onChange={(event) => setFormState({ ...formState, name: event.target.value })}
-                    className="w-full mt-2 px-4 py-2 rounded-xl bg-[#0F1428] border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-400">Email</label>
-                  <input
-                    value={formState.email}
-                    onChange={(event) => setFormState({ ...formState, email: event.target.value })}
-                    className="w-full mt-2 px-4 py-2 rounded-xl bg-[#0F1428] border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-400">
-                    {createOpen ? 'Password' : 'Password (optional)'}
-                  </label>
-                  <input
-                    type="password"
-                    value={formState.password}
-                    onChange={(event) => setFormState({ ...formState, password: event.target.value })}
-                    className="w-full mt-2 px-4 py-2 rounded-xl bg-[#0F1428] border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-400">Role</label>
-                  <select
-                    value={formState.role}
-                    onChange={(event) => setFormState({ ...formState, role: event.target.value })}
-                    className="w-full mt-2 px-4 py-2 rounded-xl bg-[#0F1428] border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                  >
-                    <option value="user">User</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="mt-6 flex items-center justify-end gap-3">
-                <button onClick={closeModal} className="px-4 py-2 rounded-xl border border-white/10 text-gray-300 hover:text-white hover:bg-white/5">
-                  Cancel
-                </button>
-                <button onClick={handleSave} disabled={saving} className="px-6 py-2 rounded-xl bg-gradient-to-r from-blue-500 to-purple-600 text-white font-medium disabled:opacity-50">
-                  {saving ? 'Saving...' : createOpen ? 'Create User' : 'Save Changes'}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <style>{`
-        @keyframes blob {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          33% { transform: translate(30px, -50px) scale(1.1); }
-          66% { transform: translate(-20px, 20px) scale(0.9); }
-        }
-        .animate-blob {
-          animation: blob 10s infinite;
-        }
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-        .animation-delay-4000 {
-          animation-delay: 4s;
-        }
-      `}</style>
-    </div>
+      </Modal>
+    </AppShell>
   );
 };
 

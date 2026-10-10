@@ -16,14 +16,15 @@ const SimpleCharacterTest = () => {
   const [show3D, setShow3D] = useState(true);
 
   return (
-    <div className="min-h-screen bg-gray-900 p-8">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold text-white text-center mb-8">
+    <div className="relative min-h-screen overflow-hidden bg-background px-4 py-8 text-foreground sm:p-8">
+      <div aria-hidden="true" className="page-glow" />
+      <div className="relative mx-auto max-w-4xl">
+        <h1 className="page-title mb-8 text-center">
           Simple 3D Test
         </h1>
 
         {/* 3D Canvas */}
-        <div style={{ width: '100%', height: '400px', background: '#1a1a1a', borderRadius: '8px', overflow: 'hidden' }}>
+        <div className="card h-[400px] w-full overflow-hidden">
           <Canvas camera={{ position: [2, 2, 5] }}>
             <ambientLight intensity={0.5} />
             <pointLight position={[10, 10, 10]} />
@@ -33,12 +34,13 @@ const SimpleCharacterTest = () => {
         </div>
 
         <div className="mt-8 text-center">
-          <p className="text-white mb-4">
+          <p className="mb-4 text-muted">
             If you see a blue cube above, 3D rendering is working!
           </p>
           <button
+            type="button"
             onClick={() => setShow3D(!show3D)}
-            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            className="btn-primary"
           >
             Toggle 3D
           </button>

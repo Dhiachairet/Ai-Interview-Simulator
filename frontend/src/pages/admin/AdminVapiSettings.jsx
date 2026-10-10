@@ -1,31 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import MobileNav from '../../components/MobileNav';
 import { useNavigate } from 'react-router-dom';
-import { 
-  MicrophoneIcon, 
-  Cog6ToothIcon, 
-  ChatBubbleLeftRightIcon,
-  CodeBracketIcon,
+import {
   ArrowPathIcon,
-  HomeIcon,
-  PlayIcon,
-  ClockIcon,
-  ChartBarIcon,
-  UserCircleIcon,
-  BriefcaseIcon,
-  ArrowRightOnRectangleIcon,
-  ChevronLeftIcon,
+  ChatBubbleLeftRightIcon,
   CheckCircleIcon,
-  ExclamationTriangleIcon,
-  SpeakerWaveIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  CodeBracketIcon,
   ComputerDesktopIcon,
   DocumentArrowDownIcon,
-  UserGroupIcon,
-  ClipboardDocumentListIcon
+  ExclamationTriangleIcon,
+  MicrophoneIcon,
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import AppShell from '../../components/AppShell';
+import { CopyButton, EmptyState, PageHeader, Spinner } from '../../components/ui';
+import { personaFor, personaTone } from '../../constants/theme';
 
 // Available voices from Vapi (Native + Legacy)
 const AVAILABLE_VOICES = [
@@ -49,16 +41,46 @@ const AVAILABLE_VOICES = [
   { id: 'tara', name: 'Tara', gender: 'Female', type: 'Legacy' }
 ];
 
+const EASE = [0.22, 1, 0.36, 1];
+
+const fadeUp = (delay = 0) => ({
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.6, ease: EASE, delay },
+});
+
+const banner = {
+  initial: { opacity: 0, y: -6 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -6 },
+  transition: { duration: 0.2, ease: EASE },
+};
+
+// Persona icon tile, matched from the assistant's name ("Friendly HR Interviewer" -> Friendly HR).
+const AssistantTile = ({ name, className = 'h-10 w-10' }) => {
+  const Icon = personaFor(name).icon;
+  const tone = personaTone(name);
+  return (
+    <span className={`flex ${className} shrink-0 items-center justify-center rounded-xl ${tone.soft} ${tone.text}`}>
+      <Icon className="h-5 w-5" />
+    </span>
+  );
+};
+
+const Variable = ({ children }) => (
+  <code className="rounded-md border border-line bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] text-foreground">{children}</code>
+);
+
 const AdminVapiSettings = () => {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const [assistants, setAssistants] = useState([]);
   const [selectedAssistant, setSelectedAssistant] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
-  
+
   const [config, setConfig] = useState({
     name: '',
     firstMessage: '',
@@ -66,32 +88,6 @@ const AdminVapiSettings = () => {
     voice: 'emma'
   });
 
- // Replace the navigationItems in AdminVapiSettings.jsx with this:
-
-const getNavigationItems = () => {
-  // Admin users see only admin options
-  if (user?.role === 'admin') {
-    return [
-      { name: 'Analytics', icon: <ChartBarIcon className="h-5 w-5" />, path: '/admin', active: false },
-      { name: 'Users', icon: <UserGroupIcon className="h-5 w-5" />, path: '/admin/users', active: false },
-      { name: 'Interviews', icon: <ClipboardDocumentListIcon className="h-5 w-5" />, path: '/admin/interviews', active: false },
-      { name: 'Job Roles', icon: <BriefcaseIcon className="h-5 w-5" />, path: '/admin/job-roles', active: false },
-      { name: 'Vapi Settings', icon: <MicrophoneIcon className="h-5 w-5" />, path: '/admin/vapi-settings', active: true },
-      { name: 'Profile', icon: <UserCircleIcon className="h-5 w-5" />, path: '/profile', active: false },
-    ];
-  }
-  
-  // Regular users see regular options
-  return [
-    { name: 'Dashboard', icon: <HomeIcon className="h-5 w-5" />, path: '/', active: false },
-    { name: 'New Interview', icon: <PlayIcon className="h-5 w-5" />, path: '/interview-config', active: false },
-    { name: 'History', icon: <ClockIcon className="h-5 w-5" />, path: '/history', active: false },
-    { name: 'Reports', icon: <ChartBarIcon className="h-5 w-5" />, path: '/reports', active: false },
-    { name: 'Profile', icon: <UserCircleIcon className="h-5 w-5" />, path: '/profile', active: false },
-  ];
-};
-
-const navigationItems = getNavigationItems();
   useEffect(() => {
     fetchAssistants();
   }, []);
@@ -116,7 +112,7 @@ const navigationItems = getNavigationItems();
 
   const selectAssistant = (assistant) => {
     setSelectedAssistant(assistant);
-    
+
     let systemPrompt = '';
     if (assistant.model?.messages) {
       const systemMessage = assistant.model.messages.find(m => m.role === 'system');
@@ -124,7 +120,7 @@ const navigationItems = getNavigationItems();
         systemPrompt = systemMessage.content;
       }
     }
-    
+
     setConfig({
       name: assistant.name || '',
       firstMessage: assistant.firstMessage || '',
@@ -135,11 +131,11 @@ const navigationItems = getNavigationItems();
 
   const handleSave = async () => {
     if (!selectedAssistant) return;
-    
+
     setSaving(true);
     setError('');
     setSuccess('');
-    
+
     try {
       const response = await api.put(`/api/admin/vapi/assistants/${selectedAssistant.id}/prompt`, {
         name: config.name,
@@ -147,7 +143,7 @@ const navigationItems = getNavigationItems();
         systemPrompt: config.systemPrompt,
         voice: config.voice
       });
-      
+
       if (response.data.success) {
         setSuccess('Assistant configuration updated successfully!');
         setTimeout(() => setSuccess(''), 3000);
@@ -169,309 +165,231 @@ const navigationItems = getNavigationItems();
 
   if (loading) {
     return (
-      <div className="fixed inset-0 bg-[#0A0F1E] flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-gray-400 mt-4">Loading assistants...</p>
+      <AppShell onLogout={handleLogout}>
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+          <Spinner className="h-8 w-8" />
+          <p className="eyebrow">Loading assistants…</p>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   return (
-    <div className="fixed inset-0 bg-[#0A0F1E] text-white flex overflow-hidden">
-      {/* Animated Background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
-      </div>
+    <AppShell onLogout={handleLogout}>
+      <motion.div {...fadeUp(0)}>
+        <button
+          type="button"
+          onClick={() => navigate('/admin')}
+          className="btn-ghost btn-sm -ml-3 mb-4"
+        >
+          <ChevronLeftIcon className="h-4 w-4" />
+          Back to admin dashboard
+        </button>
+        <PageHeader eyebrow="Admin" title="Vapi assistant manager" subtitle="Configure your AI interviewers" />
+      </motion.div>
 
-      {/* Left Sidebar */}
-      <MobileNav
-        items={navigationItems}
-        user={user}
-        onLogout={handleLogout}
-        headerIcon={<BriefcaseIcon className="h-6 w-6 text-white" />}
-        headerTitle="AI Interview Pro"
-      />
-
-      <motion.aside
-        initial={{ x: -300 }}
-        animate={{ x: 0 }}
-        transition={{ duration: 0.5 }}
-        className="hidden md:flex w-64 border-r border-white/10 bg-white/5 backdrop-blur-xl flex-col relative z-10 flex-shrink-0"
-      >
-        <div className="p-6 border-b border-white/10">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg">
-              <BriefcaseIcon className="h-6 w-6 text-white" />
-            </div>
-            <span className="text-xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-              AI Interview Pro
-            </span>
-          </div>
-        </div>
-
-        <nav className="flex-1 p-4 space-y-2">
-          {navigationItems.map((item, index) => (
-            <motion.button
-              key={item.name}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.1 }}
-              onClick={() => navigate(item.path)}
-              className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-300 ${
-                item.active
-                  ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg shadow-blue-500/20'
-                  : 'text-gray-400 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              {item.icon}
-              <span className="font-medium">{item.name}</span>
-            </motion.button>
-          ))}
-        </nav>
-
-        <div className="p-4 border-t border-white/10">
-          <div className="bg-white/5 rounded-xl p-4 mb-3">
-            <div className="flex items-center space-x-3 mb-3">
-              <div className="h-10 w-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-                <span className="text-white font-bold text-sm">
-                  {user?.name?.charAt(0) || 'U'}
-                </span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-white font-medium text-sm truncate">
-                  {user?.name || 'User'}
-                </p>
-                <p className="text-gray-400 text-xs truncate">
-                  {user?.email || 'user@example.com'}
-                </p>
-              </div>
-            </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center space-x-2 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300"
-            >
-              <ArrowRightOnRectangleIcon className="h-4 w-4" />
-              <span>Logout</span>
-            </motion.button>
-          </div>
-        </div>
-      </motion.aside>
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto relative z-10 pt-14 md:pt-0">
-        <div className="max-w-6xl mx-auto p-6">
-          {/* Header */}
+      {/* Success / error messages */}
+      <AnimatePresence>
+        {success && (
           <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="mb-6"
+            key="success"
+            {...banner}
+            role="status"
+            className="mb-6 flex items-center gap-2.5 rounded-xl border border-good/30 bg-good/[0.08] px-4 py-3 text-sm text-good"
           >
-            <button
-              onClick={() => navigate('/admin')}
-              className="flex items-center gap-2 text-gray-400 hover:text-white transition mb-3"
-            >
-              <ChevronLeftIcon className="h-4 w-4" />
-              <span className="text-sm">Back to Admin Dashboard</span>
-            </button>
-            
-            <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-              Vapi Assistant Manager
-            </h1>
-            <p className="text-gray-400 text-sm">Configure your AI interviewers</p>
+            <CheckCircleIcon className="h-5 w-5 shrink-0" />
+            <p>{success}</p>
           </motion.div>
+        )}
 
-          {/* Success/Error Messages */}
-          <AnimatePresence>
-            {success && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="mb-4 p-3 bg-green-500/20 border border-green-500/50 rounded-xl flex items-center gap-2 text-sm"
-              >
-                <CheckCircleIcon className="h-4 w-4 text-green-400" />
-                <p className="text-green-400">{success}</p>
-              </motion.div>
-            )}
-            
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-xl flex items-center gap-2 text-sm"
-              >
-                <ExclamationTriangleIcon className="h-4 w-4 text-red-400" />
-                <p className="text-red-400">{error}</p>
-              </motion.div>
-            )}
-          </AnimatePresence>
+        {error && (
+          <motion.div
+            key="error"
+            {...banner}
+            role="alert"
+            className="mb-6 flex items-center gap-2.5 rounded-xl border border-coral/30 bg-coral/[0.08] px-4 py-3 text-sm text-coral"
+          >
+            <ExclamationTriangleIcon className="h-5 w-5 shrink-0" />
+            <p>{error}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
-            {/* Assistant List - Left Sidebar */}
-            <div className="lg:col-span-1">
-              <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-3">
-                <h2 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                  <MicrophoneIcon className="h-4 w-4 text-blue-400" />
-                  Assistants ({assistants.length})
-                </h2>
-                <div className="space-y-1 max-h-[calc(100vh-300px)] overflow-y-auto">
-                  {assistants.map((assistant) => (
+      <motion.div {...fadeUp(0.06)} className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+        {/* Assistant list */}
+        <section aria-labelledby="assistants-heading">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 id="assistants-heading" className="section-title">Assistants</h2>
+            <span className="badge-neutral font-mono tabular-nums">{assistants.length}</span>
+          </div>
+          {assistants.length === 0 ? (
+            <p className="card px-4 py-6 text-center text-sm text-subtle">No assistants found.</p>
+          ) : (
+            <ul className="custom-scrollbar space-y-2 lg:max-h-[calc(100vh-280px)] lg:overflow-y-auto lg:p-0.5">
+              {assistants.map((assistant) => {
+                const selected = selectedAssistant?.id === assistant.id;
+                return (
+                  <li
+                    key={assistant.id}
+                    className={`flex items-center gap-2 rounded-2xl border p-2 pr-2.5 transition-colors ${
+                      selected
+                        ? 'border-accent/50 bg-accent/[0.06] ring-1 ring-accent/30'
+                        : 'border-line bg-surface hover:border-line-strong'
+                    }`}
+                  >
                     <button
-                      key={assistant.id}
+                      type="button"
                       onClick={() => selectAssistant(assistant)}
-                      className={`w-full text-left p-2 rounded-lg transition-all text-sm ${
-                        selectedAssistant?.id === assistant.id
-                          ? 'bg-gradient-to-r from-blue-500/20 to-purple-600/20 border border-blue-500/30'
-                          : 'hover:bg-white/5'
-                      }`}
+                      aria-pressed={selected}
+                      className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left"
                     >
-                      <p className="font-medium truncate">{assistant.name}</p>
-                      <p className="text-xs text-gray-500 truncate">{assistant.id.slice(0, 8)}...</p>
+                      <AssistantTile name={assistant.name} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-foreground">{assistant.name}</span>
+                          {selected && (
+                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                              <CheckIcon className="h-2.5 w-2.5" strokeWidth={3} />
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 block truncate font-mono text-xs text-subtle">{assistant.id.slice(0, 8)}...</span>
+                      </span>
                     </button>
-                  ))}
-                </div>
+                    <CopyButton
+                      text={assistant.id}
+                      label={`Copy ID of ${assistant.name}`}
+                      copiedLabel="ID copied"
+                      className="shrink-0 px-2.5 [&>span:last-child]:sr-only"
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* Configuration editor */}
+        {selectedAssistant ? (
+          <section className="card overflow-hidden" aria-labelledby="assistant-editor-heading">
+            <div className="flex items-center gap-3 border-b border-line px-6 py-4">
+              <AssistantTile name={selectedAssistant.name} className="h-11 w-11" />
+              <div className="min-w-0">
+                <h2 id="assistant-editor-heading" className="section-title truncate">{selectedAssistant.name}</h2>
+                <p className="truncate font-mono text-xs text-subtle">{selectedAssistant.id}</p>
               </div>
             </div>
 
-            {/* Configuration Editor - Right Content */}
-            {selectedAssistant ? (
-              <div className="lg:col-span-3 space-y-4">
-                {/* Basic Info Row - Name + Voice side by side */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-4">
-                    <label className="block text-xs font-medium text-gray-400 mb-1">
-                      Assistant Name
-                    </label>
-                    <input
-                      type="text"
-                      value={config.name}
-                      onChange={(e) => setConfig({ ...config, name: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#0F1428] border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                    />
-                  </div>
-
-                  <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-4">
-                    <label className="block text-xs font-medium text-gray-400 mb-1">
-                      Voice
-                    </label>
-                    <select
-                      value={config.voice}
-                      onChange={(e) => setConfig({ ...config, voice: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#0F1428] border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                    >
-                      <optgroup label="Native Voices">
-                        {AVAILABLE_VOICES.filter(v => v.type === 'Native').map((voice) => (
-                          <option key={voice.id} value={voice.id}>
-                            {voice.name} - {voice.gender}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Legacy Voices">
-                        {AVAILABLE_VOICES.filter(v => v.type === 'Legacy').map((voice) => (
-                          <option key={voice.id} value={voice.id}>
-                            {voice.name} - {voice.gender}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Model Info - Compact */}
-                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <ComputerDesktopIcon className="h-4 w-4 text-yellow-400" />
-                    <h2 className="text-sm font-semibold">Model: GPT-4o Mini Cluster</h2>
-                  </div>
-                  <p className="text-xs text-gray-500">Provider: OpenAI • Fast, efficient, optimized for interviews</p>
-                </div>
-
-                {/* First Message */}
-                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <ChatBubbleLeftRightIcon className="h-4 w-4 text-blue-400" />
-                    <h2 className="text-sm font-semibold">First Message</h2>
-                  </div>
-                  <textarea
-                    value={config.firstMessage}
-                    onChange={(e) => setConfig({ ...config, firstMessage: e.target.value })}
-                    rows={2}
-                    className="w-full px-3 py-2 rounded-lg bg-[#0F1428] border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                    placeholder="Enter the first message..."
+            <div className="space-y-6 p-6">
+              {/* Name + voice */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="vapi-name" className="label">Assistant name</label>
+                  <input
+                    id="vapi-name"
+                    type="text"
+                    value={config.name}
+                    onChange={(e) => setConfig({ ...config, name: e.target.value })}
+                    className="input"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Use {'{{jobRole}}'} and {'{{difficulty}}'} as variables</p>
                 </div>
-
-                {/* System Prompt */}
-                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <CodeBracketIcon className="h-4 w-4 text-purple-400" />
-                    <h2 className="text-sm font-semibold">System Prompt</h2>
-                  </div>
-                  <textarea
-                    value={config.systemPrompt}
-                    onChange={(e) => setConfig({ ...config, systemPrompt: e.target.value })}
-                    rows={6}
-                    className="w-full px-3 py-2 rounded-lg bg-[#0F1428] border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 font-mono text-xs"
-                    placeholder="Enter the system prompt..."
-                  />
-                  <p className="text-xs text-gray-500 mt-1">Include behavior rules directly in the prompt</p>
-                </div>
-
-                {/* Save Button */}
-                <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl font-medium text-sm hover:shadow-lg hover:shadow-blue-500/25 disabled:opacity-50 transition"
-                >
-                  {saving ? (
-                    <ArrowPathIcon className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <DocumentArrowDownIcon className="h-4 w-4" />
-                  )}
-                  {saving ? 'Saving...' : 'Save Changes'}
-                </motion.button>
-              </div>
-            ) : (
-              <div className="lg:col-span-3 flex items-center justify-center">
-                <div className="text-center py-12 bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl">
-                  <MicrophoneIcon className="h-12 w-12 text-gray-500 mx-auto mb-3" />
-                  <h3 className="text-lg font-semibold text-white mb-1">No Assistant Selected</h3>
-                  <p className="text-gray-400 text-sm">Select an assistant from the list to configure</p>
+                <div>
+                  <label htmlFor="vapi-voice" className="label">Voice</label>
+                  <select
+                    id="vapi-voice"
+                    value={config.voice}
+                    onChange={(e) => setConfig({ ...config, voice: e.target.value })}
+                    className="input"
+                  >
+                    <optgroup label="Native Voices">
+                      {AVAILABLE_VOICES.filter(v => v.type === 'Native').map((voice) => (
+                        <option key={voice.id} value={voice.id}>
+                          {voice.name} - {voice.gender}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Legacy Voices">
+                      {AVAILABLE_VOICES.filter(v => v.type === 'Legacy').map((voice) => (
+                        <option key={voice.id} value={voice.id}>
+                          {voice.name} - {voice.gender}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
                 </div>
               </div>
-            )}
+
+              {/* Model info */}
+              <div className="panel flex items-start gap-3 px-4 py-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber/10 text-amber">
+                  <ComputerDesktopIcon className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">Model: GPT-4o Mini Cluster</p>
+                  <p className="mt-0.5 text-xs text-subtle">Provider: OpenAI · Fast, efficient, optimized for interviews</p>
+                </div>
+              </div>
+
+              {/* First message */}
+              <div>
+                <label htmlFor="vapi-first-message" className="label flex items-center gap-2">
+                  <ChatBubbleLeftRightIcon className="h-4 w-4 text-accent" />
+                  First message
+                </label>
+                <textarea
+                  id="vapi-first-message"
+                  value={config.firstMessage}
+                  onChange={(e) => setConfig({ ...config, firstMessage: e.target.value })}
+                  rows={3}
+                  className="input leading-relaxed"
+                  placeholder="Enter the first message..."
+                />
+                <p className="help-text">
+                  Use <Variable>{'{{jobRole}}'}</Variable> and <Variable>{'{{difficulty}}'}</Variable> as variables
+                </p>
+              </div>
+
+              {/* System prompt */}
+              <div>
+                <label htmlFor="vapi-system-prompt" className="label flex items-center gap-2">
+                  <CodeBracketIcon className="h-4 w-4 text-accent" />
+                  System prompt
+                </label>
+                <textarea
+                  id="vapi-system-prompt"
+                  value={config.systemPrompt}
+                  onChange={(e) => setConfig({ ...config, systemPrompt: e.target.value })}
+                  rows={12}
+                  className="input custom-scrollbar font-mono text-xs leading-relaxed"
+                  placeholder="Enter the system prompt..."
+                />
+                <p className="help-text">Include behavior rules directly in the prompt</p>
+              </div>
+            </div>
+
+            {/* Save */}
+            <div className="flex justify-end border-t border-line px-6 py-4">
+              <button type="button" onClick={handleSave} disabled={saving} className="btn-primary w-full sm:w-auto">
+                {saving ? (
+                  <ArrowPathIcon className="h-4 w-4 animate-spin" />
+                ) : (
+                  <DocumentArrowDownIcon className="h-4 w-4" />
+                )}
+                {saving ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          </section>
+        ) : (
+          <div className="card">
+            <EmptyState
+              icon={MicrophoneIcon}
+              title="No assistant selected"
+              body="Select an assistant from the list to configure"
+            />
           </div>
-        </div>
-      </main>
-
-      <style>{`
-        @keyframes blob {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          33% { transform: translate(30px, -50px) scale(1.1); }
-          66% { transform: translate(-20px, 20px) scale(0.9); }
-        }
-        .animate-blob {
-          animation: blob 10s infinite;
-        }
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-        .animation-delay-4000 {
-          animation-delay: 4s;
-        }
-      `}</style>
-    </div>
+        )}
+      </motion.div>
+    </AppShell>
   );
 };
 

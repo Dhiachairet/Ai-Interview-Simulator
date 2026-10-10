@@ -1,14 +1,34 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { 
-  UserIcon, 
-  EnvelopeIcon, 
-  LockClosedIcon, 
-  SparklesIcon,
-  ArrowLeftIcon
+import {
+  ArrowLeftIcon,
+  CheckCircleIcon,
+  EnvelopeIcon,
+  ExclamationTriangleIcon,
+  LockClosedIcon,
+  MicrophoneIcon,
+  UserIcon,
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../context/AuthContext';
+import { Logo, ScoreRing } from '../components/ui';
+import { PERSONAS } from '../constants/theme';
+
+const EASE = [0.22, 1, 0.36, 1];
+
+const fadeUp = (delay = 0) => ({
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.6, ease: EASE, delay },
+});
+
+// Spinner that stays visible on the cyan primary button.
+const ButtonSpinner = () => (
+  <svg className="h-4 w-4 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+  </svg>
+);
 
 const Register = () => {
   const navigate = useNavigate();
@@ -69,7 +89,7 @@ const Register = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     const newErrors = validateForm();
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -78,7 +98,7 @@ const Register = () => {
 
     setIsLoading(true);
     setApiError('');
-    
+
     try {
       const response = await register({
         name: formData.name,
@@ -99,229 +119,203 @@ const Register = () => {
     }
   };
 
+  const fields = [
+    { name: 'name', label: 'Full name', type: 'text', icon: UserIcon, placeholder: 'John Doe', autoComplete: 'name' },
+    { name: 'email', label: 'Email address', type: 'email', icon: EnvelopeIcon, placeholder: 'you@example.com', autoComplete: 'email' },
+    { name: 'password', label: 'Password', type: 'password', icon: LockClosedIcon, placeholder: '••••••••', autoComplete: 'new-password' },
+    { name: 'confirmPassword', label: 'Confirm password', type: 'password', icon: LockClosedIcon, placeholder: '••••••••', autoComplete: 'new-password' },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#0A0F1E] flex items-center justify-center p-4 overflow-hidden relative">
-      {/* Animated Background */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
-      </div>
+    <div className="relative flex min-h-screen w-full flex-col overflow-x-clip bg-background text-foreground">
+      <div aria-hidden="true" className="page-glow" />
+      <div aria-hidden="true" className="bg-grid pointer-events-none absolute inset-x-0 top-0 h-[40rem]" />
 
-      {/* Back to Home */}
-      <motion.div 
-        initial={{ opacity: 0, x: -20 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.5 }}
-        className="absolute top-4 left-4 sm:top-8 sm:left-8 z-10"
-      >
-        <Link to="/" className="flex items-center text-gray-400 hover:text-white transition group">
-          <ArrowLeftIcon className="h-5 w-5 mr-2 group-hover:-translate-x-1 transition-transform" />
-          Back to Home
+      {/* Top bar */}
+      <header className="relative z-10 mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:h-20 sm:px-6 lg:px-8">
+        <Link to="/" aria-label="AI Interview Pro home" className="rounded-lg">
+          <Logo />
         </Link>
-      </motion.div>
+        <Link to="/" className="btn-ghost group -mr-2 px-3">
+          <ArrowLeftIcon className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
+          Back to home
+        </Link>
+      </header>
 
-      {/* Main Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        className="relative w-full max-w-md"
-      >
-        <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-600 rounded-3xl blur-xl opacity-20"></div>
-        
-        <div className="relative bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl">
-          {/* Logo */}
-          <motion.div 
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            className="flex justify-center mb-8"
+      <main className="relative z-10 mx-auto grid w-full max-w-7xl flex-1 items-center gap-16 px-4 pb-14 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:px-8 lg:pb-20 xl:gap-24">
+        {/* Product panel (desktop only) */}
+        <aside className="hidden lg:block">
+          <motion.p {...fadeUp(0)} className="kicker">
+            Free to use
+          </motion.p>
+          <motion.h2
+            {...fadeUp(0.05)}
+            className="mt-4 max-w-xl font-display text-[2.75rem] font-semibold leading-[1.1] tracking-[-0.03em] xl:text-5xl xl:leading-[1.08]"
           >
-            <div className="p-3 bg-gradient-to-r from-blue-500 to-purple-600 rounded-2xl">
-              <SparklesIcon className="h-8 w-8 text-white" />
-            </div>
-          </motion.div>
-
-          {/* Header */}
-          <motion.div 
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="text-center mb-8"
+            From nervous to ready in <span className="text-accent">three steps.</span>
+          </motion.h2>
+          <motion.ul {...fadeUp(0.12)} className="mt-8 space-y-3">
+            {[
+              'Choose a job role, or upload your CV for questions about your own experience',
+              'Answer out loud to an interviewer that listens and follows up',
+              'Get a scored report on every answer right after the call',
+            ].map((item) => (
+              <li key={item} className="flex max-w-lg items-start gap-3 text-[15px] text-muted">
+                <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+                {item}
+              </li>
+            ))}
+          </motion.ul>
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.18, ease: EASE }}
+            className="mt-12 max-w-md"
           >
-            <h2 className="text-3xl font-bold text-white mb-2">
-              Create Account
-            </h2>
-            <p className="text-gray-400">
-              Get started with your free account
-            </p>
+            <CallMock />
           </motion.div>
+        </aside>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit}>
-            {/* API Error Message */}
-            {apiError && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="p-4 bg-red-500/10 border border-red-500/50 rounded-xl mb-6"
-              >
-                <p className="text-sm text-red-400 text-center">{apiError}</p>
-              </motion.div>
-            )}
+        {/* Form */}
+        <motion.div {...fadeUp(0.08)} className="mx-auto w-full max-w-md lg:max-w-none">
+          <div className="card-raised p-6 sm:p-8">
+            <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] sm:text-[1.75rem]">Create account</h1>
+            <p className="mt-2 text-sm text-muted">Get started with your free account</p>
 
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="space-y-6"
-            >
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <UserIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    className={`w-full pl-12 pr-4 py-3 bg-white/5 border ${
-                      errors.name ? 'border-red-500' : 'border-white/10'
-                    } rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors`}
-                    placeholder="John Doe"
-                  />
-                </div>
-                {errors.name && (
-                  <p className="mt-1 text-sm text-red-400">{errors.name}</p>
-                )}
+            <form onSubmit={handleSubmit} className="mt-7">
+              {/* API Error Message */}
+              {apiError && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  role="alert"
+                  className="mb-5 flex items-start gap-2.5 rounded-xl border border-coral/30 bg-coral/[0.08] px-4 py-3 text-sm text-coral"
+                >
+                  <ExclamationTriangleIcon className="mt-px h-5 w-5 shrink-0" />
+                  <p>{apiError}</p>
+                </motion.div>
+              )}
+
+              <div className="space-y-5">
+                {fields.map((field) => {
+                  const Icon = field.icon;
+                  const id = `register-${field.name}`;
+                  const error = errors[field.name];
+                  return (
+                    <div key={field.name}>
+                      <label htmlFor={id} className="label">
+                        {field.label}
+                      </label>
+                      <div className="relative">
+                        <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-subtle" />
+                        <input
+                          id={id}
+                          type={field.type}
+                          name={field.name}
+                          autoComplete={field.autoComplete}
+                          value={formData[field.name]}
+                          onChange={handleChange}
+                          aria-invalid={error ? 'true' : undefined}
+                          aria-describedby={error ? `${id}-error` : undefined}
+                          className={`input min-h-[44px] pl-10 ${error ? 'input-error' : ''}`}
+                          placeholder={field.placeholder}
+                        />
+                      </div>
+                      {error && (
+                        <p id={`${id}-error`} className="mt-1.5 text-sm text-coral">
+                          {error}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <EnvelopeIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    className={`w-full pl-12 pr-4 py-3 bg-white/5 border ${
-                      errors.email ? 'border-red-500' : 'border-white/10'
-                    } rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors`}
-                    placeholder="you@example.com"
-                  />
-                </div>
-                {errors.email && (
-                  <p className="mt-1 text-sm text-red-400">{errors.email}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Password
-                </label>
-                <div className="relative">
-                  <LockClosedIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <input
-                    type="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    className={`w-full pl-12 pr-4 py-3 bg-white/5 border ${
-                      errors.password ? 'border-red-500' : 'border-white/10'
-                    } rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors`}
-                    placeholder="••••••••"
-                  />
-                </div>
-                {errors.password && (
-                  <p className="mt-1 text-sm text-red-400">{errors.password}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Confirm Password
-                </label>
-                <div className="relative">
-                  <LockClosedIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <input
-                    type="password"
-                    name="confirmPassword"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    className={`w-full pl-12 pr-4 py-3 bg-white/5 border ${
-                      errors.confirmPassword ? 'border-red-500' : 'border-white/10'
-                    } rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors`}
-                    placeholder="••••••••"
-                  />
-                </div>
-                {errors.confirmPassword && (
-                  <p className="mt-1 text-sm text-red-400">{errors.confirmPassword}</p>
-                )}
-              </div>
-
-              
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.7 }}
-              className="mt-8"
-            >
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-blue-500/25 transition-all duration-300 disabled:opacity-50"
-              >
+              <button type="submit" disabled={isLoading} className="btn-primary btn-lg mt-7 w-full">
                 {isLoading ? (
-                  <div className="flex items-center justify-center">
-                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    <span className="ml-2">Creating account...</span>
-                  </div>
+                  <>
+                    <ButtonSpinner />
+                    <span>Creating account...</span>
+                  </>
                 ) : (
-                  'Create Account'
+                  'Create account'
                 )}
               </button>
-            </motion.div>
-          </form>
+            </form>
 
-          {/* Footer */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.8 }}
-            className="mt-6 text-center"
-          >
-            <p className="text-gray-400">
+            {/* Footer */}
+            <p className="mt-6 text-center text-sm text-muted">
               Already have an account?{' '}
-              <Link to="/login" className="text-blue-400 hover:text-blue-300 font-medium transition">
+              <Link to="/login" className="font-medium text-accent transition-colors hover:text-foreground">
                 Sign in
               </Link>
             </p>
-          </motion.div>
-        </div>
-      </motion.div>
+          </div>
+        </motion.div>
+      </main>
+    </div>
+  );
+};
 
-      <style jsx>{`
-        @keyframes blob {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          33% { transform: translate(30px, -50px) scale(1.1); }
-          66% { transform: translate(-20px, 20px) scale(0.9); }
-        }
-        .animate-blob {
-          animation: blob 10s infinite;
-        }
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-        .animation-delay-4000 {
-          animation-delay: 4s;
-        }
-      `}</style>
+// Static example of a live interview call, echoing the landing page's hero.
+const CallMock = () => {
+  const persona = PERSONAS['Friendly HR'];
+  const Icon = persona.icon;
+  return (
+    <div className="relative" aria-hidden="true">
+      <div className="card-raised overflow-hidden rounded-3xl">
+        <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-good/10 text-good">
+              <Icon className="h-[18px] w-[18px]" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold leading-tight">{persona.name}</p>
+              <p className="truncate text-xs text-subtle">Data Analyst · Easy</p>
+            </div>
+          </div>
+          <span className="badge-coral">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-coral" />
+            <span className="font-mono">Live 02:41</span>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-5 px-5 py-5">
+          <div className="relative grid h-16 w-16 shrink-0 place-items-center">
+            <span className="absolute inset-0 animate-pulse-ring rounded-full bg-accent/20" />
+            <span className="relative grid h-12 w-12 place-items-center rounded-full bg-gradient-to-br from-[#5fe0a8] to-[#1f9e6b] shadow-glow">
+              <MicrophoneIcon className="h-5 w-5 text-accent-foreground" />
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex h-7 items-center gap-1">
+              {Array.from({ length: 22 }).map((_, i) => (
+                <span
+                  key={i}
+                  className="w-1 origin-center animate-voice-bar rounded-full bg-accent"
+                  style={{ height: `${30 + ((i * 37) % 70)}%`, animationDelay: `${i * 60}ms` }}
+                />
+              ))}
+            </div>
+            <p className="mt-2 text-xs font-medium text-subtle">Interviewer is speaking…</p>
+          </div>
+        </div>
+
+        <div className="border-t border-line px-5 py-4">
+          <div className="max-w-[68%] rounded-2xl rounded-tl-md border border-line bg-white/[0.03] px-4 py-2.5 text-sm text-foreground">
+            {persona.sample}
+          </div>
+        </div>
+      </div>
+
+      {/* Floating card */}
+      <div className="card-raised absolute -bottom-8 -right-6 flex items-center gap-3 p-3 pr-5 [animation-delay:1.5s] animate-float xl:-right-16">
+        <ScoreRing score={84} size={52} stroke={5} />
+        <div>
+          <p className="text-sm font-semibold">Report ready</p>
+          <p className="text-xs text-subtle">5 answers scored</p>
+        </div>
+      </div>
     </div>
   );
 };

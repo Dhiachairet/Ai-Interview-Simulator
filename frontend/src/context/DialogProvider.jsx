@@ -28,10 +28,10 @@ export const useToast = () => useContext(ToastContext);
 let toastSeq = 0;
 
 const toastStyles = {
-  success: { icon: CheckCircleIcon, ring: 'border-emerald-500/30', glow: 'text-emerald-400', bar: 'from-emerald-500 to-green-500' },
-  error: { icon: XCircleIcon, ring: 'border-red-500/30', glow: 'text-red-400', bar: 'from-red-500 to-rose-500' },
-  warning: { icon: ExclamationTriangleIcon, ring: 'border-amber-500/30', glow: 'text-amber-400', bar: 'from-amber-500 to-orange-500' },
-  info: { icon: InformationCircleIcon, ring: 'border-blue-500/30', glow: 'text-blue-400', bar: 'from-blue-500 to-purple-500' },
+  success: { icon: CheckCircleIcon, iconClass: 'text-good', bar: 'bg-good' },
+  error: { icon: XCircleIcon, iconClass: 'text-coral', bar: 'bg-coral' },
+  warning: { icon: ExclamationTriangleIcon, iconClass: 'text-amber', bar: 'bg-amber' },
+  info: { icon: InformationCircleIcon, iconClass: 'text-sky', bar: 'bg-sky' },
 };
 
 export const DialogProvider = ({ children }) => {
@@ -106,44 +106,39 @@ export const DialogProvider = ({ children }) => {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => settle(false)}
-                className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                className="absolute inset-0 bg-[#000000]/75 backdrop-blur-sm"
               />
               <motion.div
                 role="dialog"
                 aria-modal="true"
-                initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                initial={{ opacity: 0, y: 16, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 24, scale: 0.96 }}
-                transition={{ type: 'spring', damping: 22, stiffness: 300 }}
-                className="relative w-full max-w-md bg-[#10162A] border border-white/10 rounded-2xl p-6 shadow-2xl"
+                exit={{ opacity: 0, y: 16, scale: 0.98 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="card-raised relative w-full max-w-md p-6"
               >
                 <div className="flex items-start gap-4">
-                  <div className={`shrink-0 h-11 w-11 rounded-xl flex items-center justify-center ${
-                    danger ? 'bg-red-500/15 text-red-400' : 'bg-blue-500/15 text-blue-400'
+                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
+                    danger ? 'border-coral/25 bg-coral/10 text-coral' : 'border-sky/25 bg-sky/10 text-sky'
                   }`}>
-                    <ExclamationTriangleIcon className="h-6 w-6" />
+                    <ExclamationTriangleIcon className="h-5 w-5" />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-lg font-semibold text-white">{dialog.title}</h3>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="section-title text-xl">{dialog.title}</h3>
                     {dialog.message && (
-                      <p className="mt-1.5 text-sm text-gray-400 leading-relaxed">{dialog.message}</p>
+                      <p className="mt-1.5 text-sm leading-relaxed text-muted">{dialog.message}</p>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-6 flex flex-col sm:flex-row sm:justify-end gap-3">
-                  <button
-                    onClick={() => settle(false)}
-                    className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl border border-white/10 text-gray-300 hover:text-white hover:bg-white/5 font-medium transition-all duration-200"
-                  >
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
+                  <button onClick={() => settle(false)} className="btn-secondary w-full sm:w-auto">
                     {dialog.cancelText}
                   </button>
                   <button
                     onClick={() => settle(true)}
                     autoFocus
-                    className={`w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl text-white font-medium shadow-lg transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] bg-gradient-to-r ${
-                      danger ? 'from-red-500 to-rose-600 shadow-red-500/25' : 'from-blue-500 to-purple-600 shadow-blue-500/25'
-                    }`}
+                    className={`w-full sm:w-auto ${danger ? 'btn bg-coral text-background hover:bg-coral/90' : 'btn-primary'}`}
                   >
                     {dialog.confirmText}
                   </button>
@@ -167,15 +162,15 @@ export const DialogProvider = ({ children }) => {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, x: 40, scale: 0.96 }}
                   transition={{ type: 'spring', damping: 22, stiffness: 320 }}
-                  className={`pointer-events-auto relative overflow-hidden flex items-start gap-3 rounded-xl border ${s.ring} bg-[#10162A]/95 backdrop-blur-xl px-4 py-3 shadow-2xl`}
+                  className="card-raised pointer-events-auto relative flex items-start gap-3 overflow-hidden py-3 pl-5 pr-4"
                 >
-                  <div className={`absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b ${s.bar}`} />
-                  <Icon className={`h-5 w-5 shrink-0 mt-0.5 ${s.glow}`} />
-                  <p className="flex-1 text-sm text-gray-200 leading-relaxed break-words">{t.message}</p>
+                  <div className={`absolute bottom-0 left-0 top-0 w-1 ${s.bar}`} />
+                  <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${s.iconClass}`} />
+                  <p className="flex-1 break-words text-sm leading-relaxed text-foreground">{t.message}</p>
                   <button
                     onClick={() => remove(t.id)}
                     aria-label="Dismiss"
-                    className="shrink-0 text-gray-500 hover:text-white transition-colors"
+                    className="shrink-0 rounded text-subtle transition-colors hover:text-foreground"
                   >
                     <XMarkIcon className="h-4 w-4" />
                   </button>

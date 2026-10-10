@@ -3,31 +3,230 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
   html, body, #root {
     @apply h-full;
   }
-  
+
   body {
-    @apply bg-[#0A0F1E] overflow-x-hidden;
+    @apply bg-background font-sans text-foreground antialiased;
+    overflow-x: clip;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display;
+  }
+
+  ::selection {
+    @apply bg-accent/30 text-foreground;
+  }
+
+  :focus-visible {
+    outline: 2px solid #3ecf8e;
+    outline-offset: 2px;
+  }
+
+  /* Native form controls follow the dark theme */
+  select option {
+    @apply bg-surface-2 text-foreground;
   }
 }
 
-/* Custom Scrollbar */
+/*
+ * Shared building blocks. Pages compose these with Tailwind utilities.
+ * Near-black surfaces, hairline borders, emerald for primary actions.
+ */
+@layer components {
+  /* Buttons */
+  .btn {
+    @apply relative inline-flex min-h-[44px] select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition duration-200 active:translate-y-px disabled:pointer-events-none disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply btn bg-gradient-to-b from-[#5fe0a8] to-[#2fbf7f] text-accent-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_1px_2px_rgba(0,0,0,0.4)] hover:from-[#74e6b5] hover:to-[#3ecf8e] hover:shadow-glow;
+  }
+  .btn-secondary {
+    @apply btn border border-line-strong bg-surface-2 text-foreground shadow-inner-hi hover:border-white/20 hover:bg-surface-3;
+  }
+  .btn-ghost {
+    @apply btn text-muted hover:bg-white/[0.04] hover:text-foreground;
+  }
+  .btn-danger {
+    @apply btn border border-coral/30 bg-coral/[0.08] text-coral hover:border-coral/50 hover:bg-coral/[0.14];
+  }
+  .btn-sm {
+    @apply min-h-[36px] rounded-lg px-3 py-1.5 text-xs;
+  }
+  .btn-lg {
+    @apply min-h-[52px] rounded-xl px-6 py-3 text-base;
+  }
+  .btn-icon {
+    @apply btn h-11 w-11 shrink-0 px-0 text-muted hover:bg-white/[0.06] hover:text-foreground;
+  }
+
+  /* Surfaces */
+  .card {
+    @apply rounded-2xl border border-line bg-surface bg-[linear-gradient(180deg,rgba(255,255,255,0.025),transparent_45%)] shadow-inner-hi;
+  }
+  .card-hover {
+    @apply transition-colors duration-200 hover:border-line-strong;
+  }
+  .card-raised {
+    @apply rounded-2xl border border-line-strong bg-surface-2 shadow-float;
+  }
+  .panel {
+    @apply rounded-xl border border-line bg-white/[0.02];
+  }
+
+  /* Forms */
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-foreground;
+  }
+  .input {
+    @apply block w-full rounded-xl border border-line-strong bg-surface-2/60 px-3.5 py-2.5 text-sm text-foreground placeholder:text-faint transition-[border-color,box-shadow] duration-200 hover:border-white/20 focus:border-accent/60 focus:outline-none focus:ring-4 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .input-error {
+    @apply border-coral/60 focus:border-coral focus:ring-coral/15;
+  }
+  .help-text {
+    @apply mt-1.5 text-xs text-subtle;
+  }
+
+  /* Badges */
+  .badge {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium;
+  }
+  .badge-accent {
+    @apply badge border-accent/25 bg-accent/10 text-accent;
+  }
+  .badge-sky {
+    @apply badge border-sky/25 bg-sky/10 text-sky;
+  }
+  .badge-good {
+    @apply badge border-good/25 bg-good/10 text-good;
+  }
+  .badge-coral {
+    @apply badge border-coral/25 bg-coral/10 text-coral;
+  }
+  .badge-amber {
+    @apply badge border-amber/25 bg-amber/10 text-amber;
+  }
+  .badge-neutral {
+    @apply badge border-line bg-white/[0.04] text-muted;
+  }
+
+  /* Type */
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.1em] text-subtle;
+  }
+  .kicker {
+    @apply text-sm font-semibold text-accent;
+  }
+  /* Accent phrase inside a heading (pages add a colour such as text-accent) */
+  .serif {
+    @apply font-display;
+  }
+  .page-title {
+    @apply font-display text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl;
+  }
+  .section-title {
+    @apply font-display text-lg font-semibold tracking-[-0.01em] text-foreground;
+  }
+  .stat-value {
+    @apply font-display text-3xl font-semibold tracking-[-0.02em] text-foreground;
+  }
+
+  /* Data */
+  .meter {
+    @apply h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07];
+  }
+  .table-head {
+    @apply border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-subtle;
+  }
+  .table-row {
+    @apply border-b border-line transition-colors last:border-0 hover:bg-white/[0.02];
+  }
+  .divider {
+    @apply border-t border-line;
+  }
+}
+
+/* Soft emerald glow behind the top of a page */
+.page-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(50rem 24rem at 50% -10%, rgba(62, 207, 142, 0.10), transparent 70%),
+    radial-gradient(36rem 26rem at 90% -5%, rgba(255, 255, 255, 0.03), transparent 70%);
+}
+
+/* Faint dot pattern that fades out from the top */
+.bg-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 25%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 25%, transparent 75%);
+}
+
+/* Kept for compatibility; intentionally invisible in this theme */
+.grain {
+  display: none;
+}
+
+.full-bleed {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+}
+
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Scrollbars for inner scrolling panels */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.13) transparent;
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 10px;
+  background: transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(139, 92, 246, 0.3);
+  background: rgba(255, 255, 255, 0.12);
   border-radius: 10px;
-  transition: background 0.3s ease;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(139, 92, 246, 0.5);
+  background: rgba(255, 255, 255, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

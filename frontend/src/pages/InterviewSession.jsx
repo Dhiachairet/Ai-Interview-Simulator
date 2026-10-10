@@ -2,26 +2,28 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import interviewService from '../services/interviewService';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useConfirm } from '../context/DialogProvider';
-import { 
-  CpuChipIcon,
+import {
+  ArrowRightIcon,
+  ArrowTrendingUpIcon,
+  ChatBubbleLeftRightIcon,
+  CheckCircleIcon,
+  ChevronDownIcon,
+  ClockIcon,
+  ExclamationTriangleIcon,
+  MicrophoneIcon,
+  PaperAirplaneIcon,
+  PhoneXMarkIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
+  TrophyIcon,
+  UserCircleIcon,
   VideoCameraIcon,
   VideoCameraSlashIcon,
-  PaperAirplaneIcon,
-  MicrophoneIcon,
-  ChatBubbleLeftRightIcon,
-  ClockIcon,
-  UserCircleIcon,
-  ComputerDesktopIcon,
-  PhoneXMarkIcon,
-  PlayIcon,
-  PauseIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ExclamationTriangleIcon,
-  SpeakerWaveIcon,
-  SpeakerXMarkIcon
+  XMarkIcon
 } from '@heroicons/react/24/outline';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { EmptyState, Logo, ScoreRing, Spinner, StatCard } from '../components/ui';
+import { difficultyClasses, personaFor, personaTone, scoreClasses, scoreTone } from '../constants/theme';
 
 // Voice Recognition Hook
 const useVoiceRecognition = () => {
@@ -317,49 +319,342 @@ const useElevenLabsTTS = () => {
   };
 };
 
-// Voice Wave Animation Component
-const VoiceWave = ({ active, color = "bg-cyan-500" }) => (
-  <div className="flex items-center gap-0.5 h-6">
-    {Array.from({ length: 24 }).map((_, i) => (
-      <motion.div
-        key={i}
-        className={`w-[3px] rounded-full ${color}`}
-        animate={{
-          height: active ? [3, Math.random() * 24 + 4, 3] : 3,
-        }}
-        transition={{
-          duration: 0.5,
-          repeat: active ? Infinity : 0,
-          delay: i * 0.04,
-          ease: "easeInOut",
-        }}
-      />
+// ---------------------------------------------------------------------------
+// Presentational helpers (display only — no state or side effects)
+// ---------------------------------------------------------------------------
+
+const EASE = [0.22, 1, 0.36, 1];
+
+const fadeUp = {
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.5, ease: EASE },
+};
+
+const ERROR_BOX = 'flex items-start gap-3 rounded-xl border border-coral/30 bg-coral/[0.08] px-4 py-3 text-sm text-coral';
+const WARNING_BOX = 'flex items-start gap-3 rounded-xl border border-amber/30 bg-amber/[0.08] px-4 py-3 text-sm text-amber';
+const CANDIDATE_BUBBLE =
+  'whitespace-pre-wrap rounded-2xl rounded-tr-md bg-accent/10 px-4 py-3 text-sm leading-relaxed text-foreground ring-1 ring-inset ring-accent/25';
+
+// Cyan voice bars, same as the landing page call preview. Dimmed and still while idle.
+const VoiceBars = ({ active, count = 18, className = '', barClassName = 'bg-accent' }) => (
+  <span className={`flex items-center gap-1 ${className}`} aria-hidden="true">
+    {Array.from({ length: count }).map((_, i) => {
+      const height = 30 + ((i * 37) % 70);
+      return (
+        <span
+          key={i}
+          className={`w-1 origin-center rounded-full transition-[height,opacity] duration-300 ${barClassName} ${
+            active ? 'animate-voice-bar' : 'opacity-30'
+          }`}
+          style={{ height: `${active ? height : Math.max(14, height * 0.35)}%`, animationDelay: `${i * 60}ms` }}
+        />
+      );
+    })}
+  </span>
+);
+
+const ThinkingDots = () => (
+  <span className="inline-flex items-center gap-1" aria-hidden="true">
+    {[0, 200, 400].map((delay) => (
+      <span key={delay} className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" style={{ animationDelay: `${delay}ms` }} />
     ))}
+  </span>
+);
+
+// Gradient orb from the landing page call card; the halo pulses while the interviewer speaks.
+const InterviewerOrb = ({ speaking, className = '' }) => (
+  <span className={`relative grid shrink-0 place-items-center ${className}`} aria-hidden="true">
+    {speaking && <span className="absolute inset-0 animate-pulse-ring rounded-full bg-accent/20" />}
+    <span className={`absolute inset-[10%] rounded-full border transition-colors duration-300 ${speaking ? 'border-accent/30' : 'border-accent/15'}`} />
+    <span className="relative grid h-[62%] w-[62%] place-items-center rounded-full bg-gradient-to-br from-[#5fe0a8] to-[#1f9e6b] shadow-glow">
+      <MicrophoneIcon className="h-[40%] w-[40%] text-accent-foreground" />
+    </span>
+  </span>
+);
+
+const QuestionProgress = ({ current, total, complete, progress, className = '' }) => (
+  <div
+    role="progressbar"
+    aria-label="Interview progress"
+    aria-valuemin={0}
+    aria-valuemax={100}
+    aria-valuenow={Math.round(progress)}
+    className={`flex items-center gap-1.5 ${className}`}
+  >
+    {Array.from({ length: total }).map((_, i) => {
+      const n = i + 1;
+      const fill =
+        complete || n < current
+          ? 'bg-accent/40'
+          : n === current
+            ? 'bg-accent shadow-[0_0_10px_rgba(62,207,142,0.45)]'
+            : 'bg-white/[0.08]';
+      return <span key={n} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${fill}`} />;
+    })}
   </div>
 );
 
-// Floating particle for AI avatar background
-const AvatarParticle = ({ delay, size, x, y }) => (
-  <motion.div
-    className="absolute rounded-full bg-cyan-500/15"
-    style={{
-      width: size,
-      height: size,
-      left: x,
-      top: y,
-    }}
-    animate={{
-      y: [-8, 8, -8],
-      opacity: [0.3, 0.7, 0.3],
-    }}
-    transition={{
-      duration: 3 + delay,
-      repeat: Infinity,
-      ease: "easeInOut",
-      delay,
-    }}
-  />
+// The session keeps its transcript as chat messages with **bold** labels.
+// These helpers read that text back into structured pieces for display.
+const stripEmoji = (value = '') =>
+  value.replace(/[\p{Extended_Pictographic}️]/gu, '').replace(/\s+/g, ' ').trim();
+
+const splitList = (value) =>
+  value ? value.split(/,\s+(?=[A-Z])/).map((item) => item.trim()).filter(Boolean) : [];
+
+const FEEDBACK_LABELS = ['Feedback', 'Score', 'Strengths', 'Areas to Improve'];
+
+const parseFeedback = (text = '') => {
+  const marks = FEEDBACK_LABELS
+    .map((label) => ({ label, at: text.indexOf(`**${label}:**`) }))
+    .filter((mark) => mark.at >= 0)
+    .sort((a, b) => a.at - b.at);
+  const sections = {};
+  marks.forEach((mark, i) => {
+    const start = mark.at + mark.label.length + 5;
+    const end = i + 1 < marks.length ? marks[i + 1].at : text.length;
+    sections[mark.label] = text
+      .slice(start, end)
+      .replace(/[\s\p{Extended_Pictographic}️]+$/u, '')
+      .trim();
+  });
+  const scoreMatch = (sections.Score || '').match(/\d+/);
+  return {
+    feedback: sections.Feedback || '',
+    score: scoreMatch ? Number(scoreMatch[0]) : null,
+    strengths: splitList(sections.Strengths),
+    improvements: splitList(sections['Areas to Improve']),
+  };
+};
+
+const parseCompletion = (text = '') => {
+  const score = text.match(/\*\*Final Score:\*\*\s*(\d+)/);
+  const duration = text.match(/\*\*Duration:\*\*\s*([\d:]+)/);
+  return {
+    finalScore: score ? Number(score[1]) : null,
+    duration: duration ? duration[1] : null,
+    lines: text.split('\n').filter((line) => !line.includes('**')).map(stripEmoji).filter(Boolean),
+  };
+};
+
+// Group the flat message list into question → answer → feedback turns.
+const groupTurns = (messages) => {
+  const turns = [];
+  let completion = null;
+  messages.forEach((message) => {
+    const text = message.text || '';
+    const turn = turns[turns.length - 1];
+    if (message.isThinking) {
+      if (turn) turn.thinking = true;
+    } else if (message.role === 'user') {
+      if (turn) {
+        turn.answer = message;
+        turn.error = null;
+      }
+    } else if (text.includes('**Feedback:**')) {
+      if (turn) turn.feedback = message;
+    } else if (text.includes('Interview Complete')) {
+      completion = message;
+    } else if (text.startsWith('Sorry, I encountered an error')) {
+      if (turn) turn.error = message;
+    } else {
+      turns.push({ number: turns.length + 1, question: message, answer: null, feedback: null, error: null, thinking: false });
+    }
+  });
+  return { turns, completion };
+};
+
+const FeedbackList = ({ title, items, icon, tone }) => {
+  const Icon = icon;
+  return (
+    <div className="panel p-4">
+      <h3 className={`text-xs font-semibold uppercase tracking-[0.1em] ${tone}`}>{title}</h3>
+      <ul className="mt-3 space-y-2">
+        {items.map((item, i) => (
+          <li key={`${i}-${item}`} className="flex gap-2.5 text-sm leading-relaxed text-foreground/90">
+            <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone}`} />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+const FeedbackCard = ({ turn, nextComing }) => {
+  const { feedback, score, strengths, improvements } = parseFeedback(turn.feedback.text);
+  return (
+    <motion.section key={turn.number} {...fadeUp} className="card flex min-h-0 flex-col overflow-hidden" aria-live="polite">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-5 py-4">
+        <h2 className="section-title text-base">Feedback on question {turn.number}</h2>
+        {nextComing && (
+          <span className="inline-flex items-center gap-2 text-xs font-medium text-accent">
+            <ThinkingDots />
+            Next question coming up
+          </span>
+        )}
+      </div>
+      <div className="custom-scrollbar min-h-0 space-y-5 overflow-y-auto p-5">
+        {(score !== null || feedback) && (
+          <div className="flex items-start gap-4">
+            {score !== null && <ScoreRing score={score} size={80} stroke={6} label="Score" />}
+            {feedback && <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted">{feedback}</p>}
+          </div>
+        )}
+        {(strengths.length > 0 || improvements.length > 0) && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            {strengths.length > 0 && <FeedbackList title="Strengths" items={strengths} icon={CheckCircleIcon} tone="text-good" />}
+            {improvements.length > 0 && (
+              <FeedbackList title="Areas to improve" items={improvements} icon={ArrowTrendingUpIcon} tone="text-amber" />
+            )}
+          </div>
+        )}
+      </div>
+    </motion.section>
+  );
+};
+
+const EvaluatingCard = ({ turn }) => (
+  <motion.section {...fadeUp} className="card overflow-hidden" aria-live="polite">
+    <div className="flex items-center gap-3 border-b border-line px-5 py-4">
+      <Spinner className="h-5 w-5" />
+      <div className="min-w-0">
+        <h2 className="section-title text-base">Analyzing your answer...</h2>
+        {turn && <p className="text-xs text-subtle">Question {turn.number}</p>}
+      </div>
+    </div>
+    <div className="space-y-5 p-5">
+      {turn?.answer && (
+        <div>
+          <p className="eyebrow mb-2">Your answer</p>
+          <div className={CANDIDATE_BUBBLE}>
+            <p className="line-clamp-4">{turn.answer.text}</p>
+          </div>
+        </div>
+      )}
+      <div className="flex items-center gap-4" aria-hidden="true">
+        <span className="h-20 w-20 shrink-0 animate-pulse rounded-full border-[6px] border-white/[0.06]" />
+        <span className="flex-1 space-y-2.5">
+          <span className="block h-2.5 w-1/3 animate-pulse rounded-full bg-white/[0.08]" />
+          <span className="block h-2 w-full animate-pulse rounded-full bg-white/[0.05]" />
+          <span className="block h-2 w-4/5 animate-pulse rounded-full bg-white/[0.05]" />
+        </span>
+      </div>
+    </div>
+  </motion.section>
 );
+
+const CompletionCard = ({ role, completion }) => (
+  <motion.section {...fadeUp} className="card-raised overflow-hidden rounded-3xl" aria-labelledby="completion-title">
+    <div className="relative overflow-hidden border-b border-line px-6 py-8 sm:px-8 sm:py-10">
+      <div aria-hidden="true" className="page-glow" />
+      <div className="relative flex items-center gap-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-good/25 bg-good/10 text-good">
+          <CheckCircleIcon className="h-6 w-6" />
+        </span>
+        <div className="min-w-0">
+          <p className="eyebrow truncate">{role}</p>
+          <h2 id="completion-title" className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-3xl">
+            Interview complete
+          </h2>
+        </div>
+      </div>
+    </div>
+    <div className="p-6 sm:p-8">
+      {completion && (completion.finalScore !== null || completion.duration) && (
+        <div className="mb-6 grid gap-3 sm:grid-cols-2">
+          {completion.finalScore !== null && (
+            <StatCard
+              label="Final score"
+              value={
+                <>
+                  {completion.finalScore}
+                  <span className="ml-1 text-base font-medium text-subtle">/100</span>
+                </>
+              }
+              icon={TrophyIcon}
+              tone={scoreTone(completion.finalScore)}
+              valueClassName={scoreClasses(completion.finalScore).text}
+            />
+          )}
+          {completion.duration && (
+            <StatCard label="Duration" value={completion.duration} icon={ClockIcon} tone="sky" valueClassName="font-mono tabular-nums" />
+          )}
+        </div>
+      )}
+      <div className="max-w-xl space-y-2 leading-relaxed text-muted">
+        {completion && completion.lines.length > 0 ? (
+          completion.lines.map((line) => <p key={line}>{line}</p>)
+        ) : (
+          <p>Thank you for participating in this interview practice session.</p>
+        )}
+      </div>
+      <Link to="/" className="btn-primary mt-8 w-full sm:w-auto">
+        Back to dashboard
+        <ArrowRightIcon className="h-4 w-4" />
+      </Link>
+    </div>
+  </motion.section>
+);
+
+// Compact strengths / improvements list for earlier turns in the conversation log.
+const HistoryList = ({ title, items, icon, tone }) => {
+  const Icon = icon;
+  return (
+    <div>
+      <p className={`eyebrow mb-1.5 ${tone}`}>{title}</p>
+      <ul className="space-y-1.5">
+        {items.map((item, i) => (
+          <li key={`${i}-${item}`} className="flex gap-2 text-sm leading-relaxed text-muted">
+            <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone}`} />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+const HistoryItem = ({ turn }) => {
+  const { feedback, score, strengths, improvements } = turn.feedback
+    ? parseFeedback(turn.feedback.text)
+    : { feedback: '', score: null, strengths: [], improvements: [] };
+  const sc = scoreClasses(score);
+  return (
+    <li>
+      <details className="panel group overflow-hidden">
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-start gap-3 px-4 py-3 transition-colors hover:bg-white/[0.02] [&::-webkit-details-marker]:hidden">
+          <span className="mt-0.5 shrink-0 font-mono text-xs text-subtle">Q{turn.number}</span>
+          <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-snug text-foreground group-open:line-clamp-none">
+            {turn.question.text}
+          </span>
+          {score !== null && (
+            <span className={`shrink-0 rounded-lg px-2 py-0.5 font-mono text-xs ${sc.soft} ${sc.text}`}>{score}%</span>
+          )}
+          <ChevronDownIcon className="mt-0.5 h-4 w-4 shrink-0 text-subtle transition-transform duration-200 group-open:rotate-180" />
+        </summary>
+        <div className="space-y-4 border-t border-line px-4 pb-4 pt-3">
+          <div>
+            <p className="eyebrow mb-2">Your answer</p>
+            <p className={CANDIDATE_BUBBLE}>{turn.answer.text}</p>
+          </div>
+          {feedback && (
+            <div>
+              <p className="eyebrow mb-1.5">Feedback</p>
+              <p className="text-sm leading-relaxed text-muted">{feedback}</p>
+            </div>
+          )}
+          {strengths.length > 0 && <HistoryList title="Strengths" items={strengths} icon={CheckCircleIcon} tone="text-good" />}
+          {improvements.length > 0 && (
+            <HistoryList title="Areas to improve" items={improvements} icon={ArrowTrendingUpIcon} tone="text-amber" />
+          )}
+          {turn.answer.timestamp && <p className="text-xs text-faint">Answered at {turn.answer.timestamp}</p>}
+        </div>
+      </details>
+    </li>
+  );
+};
 
 const InterviewSession = () => {
   const navigate = useNavigate();
@@ -754,603 +1049,433 @@ const InterviewSession = () => {
   // Combined text for display
   const displayText = inputText + (isListening && interimTranscript ? ' ' + interimTranscript : '');
 
-  // Get personality-based color for UI
-  const getPersonalityColor = () => {
-    switch (sessionDetails.style) {
-      case 'Strict Technical': return 'from-blue-500 to-cyan-500';
-      case 'Friendly HR': return 'from-green-500 to-emerald-500';
-      case 'Stress Tester': return 'from-red-500 to-orange-500';
-      case 'Theoretical Expert': return 'from-purple-500 to-violet-500';
-      default: return 'from-cyan-500 to-blue-500';
-    }
-  };
+  // Display-only values derived from the session state
+  const persona = personaFor(sessionDetails.style);
+  const tone = personaTone(sessionDetails.style);
+  const PersonaIcon = persona.icon;
+  const { turns, completion: completionMessage } = groupTurns(messages);
+  const currentTurn = turns[turns.length - 1];
+  const answeredTurns = turns.filter((turn) => turn.answer);
+  const latestFeedbackTurn = [...turns].reverse().find((turn) => turn.feedback);
+  const isEvaluating = isSubmitting || !!currentTurn?.thinking;
+  const hasFeedbackSlot = isEvaluating || !!latestFeedbackTurn;
+  // The latest answer has no feedback and nothing is pending: the submission did not go through.
+  const submitError =
+    !isEvaluating && !interviewComplete && currentTurn?.answer && !currentTurn.feedback
+      ? currentTurn.error?.text || 'Sorry, I encountered an error processing your answer. Please try again.'
+      : null;
+  const completion = completionMessage ? parseCompletion(completionMessage.text) : null;
+  const trimmedAnswer = displayText.trim();
+  const wordCount = trimmedAnswer ? trimmedAnswer.split(/\s+/).length : 0;
+  const charCount = trimmedAnswer.length;
+  const canSend = !!trimmedAnswer && !interviewComplete && !isSubmitting && !isLoading;
+  const micDisabled = !voiceSupported || interviewComplete || isSubmitting || isLoading;
+
+  const interviewerStatus = isLoading ? 'Loading…' : interviewComplete ? 'Complete' : speaking ? 'Speaking…' : 'Active';
+  const interviewerBadge = isLoading ? 'badge-neutral' : speaking ? 'badge-accent' : 'badge-good';
+  const voiceStatus = speaking
+    ? 'Speaking with ElevenLabs…'
+    : !audioEnabled
+      ? 'Voice is muted'
+      : isEvaluating
+        ? 'Reviewing your answer…'
+        : isListening
+          ? 'Listening to your answer…'
+          : isLoading
+            ? 'Getting ready…'
+            : 'Waiting for your answer';
+  const timerRunning = !interviewComplete && messages.length > 0;
+
+  const timer = (
+    <span
+      role="timer"
+      aria-label={`Elapsed time ${formatTime(elapsedTime)}`}
+      className={`${timerRunning ? 'badge-coral' : 'badge-neutral'} shrink-0 px-2.5 py-1 text-[13px]`}
+    >
+      {timerRunning ? (
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-coral" />
+      ) : (
+        <ClockIcon className="h-3.5 w-3.5" />
+      )}
+      <span className="font-mono tabular-nums">{formatTime(elapsedTime)}</span>
+    </span>
+  );
 
   return (
-    <div className="fixed inset-0 overflow-hidden" style={{ backgroundColor: 'hsl(222 30% 6%)' }}>
-      {/* Top Bar */}
-      <div className="h-12 border-b flex items-center px-6" style={{ borderColor: 'hsl(222 20% 15%)' }}>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleEndInterview}
-            className="w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 hover:opacity-70"
-            style={{ backgroundColor: 'hsl(222 25% 10%)', color: 'hsl(222 10% 60%)' }}
-          >
-            <ChevronLeftIcon className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-sm font-medium" style={{ color: 'hsl(0 0% 100%)' }}>
-              {sessionDetails.role} Interview {isResuming && '(Resumed)'}
-            </h1>
-            <p className="text-xs" style={{ color: 'hsl(222 10% 50%)' }}>
-              {sessionDetails.style} • {sessionDetails.difficulty}
-            </p>
-          </div>
-        </div>
+    <div className="fixed inset-0 flex flex-col overflow-hidden bg-background text-foreground">
+      <div aria-hidden="true" className="page-glow" />
 
-        <div className="ml-auto flex items-center gap-4">
-          {/* Audio Toggle Button */}
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={toggleAudio}
-            className="w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200"
-            style={{ backgroundColor: 'hsl(222 25% 10%)', color: 'hsl(222 10% 60%)' }}
-            title={audioEnabled ? "Mute voice" : "Unmute voice"}
-          >
-            {audioEnabled ? (
-              <SpeakerWaveIcon className="w-4 h-4" />
-            ) : (
-              <SpeakerXMarkIcon className="w-4 h-4" />
-            )}
-          </motion.button>
-          
-          <div className="text-sm" style={{ color: 'hsl(222 10% 60%)' }}>
-            Question {currentQuestionNumber} of {totalQuestions}
+      {/* Top bar */}
+      <header className="relative z-20 shrink-0 border-b border-line bg-background/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+          <Logo compact className="xl:hidden" />
+          <Logo className="hidden xl:inline-flex" />
+          <span className="hidden h-8 w-px shrink-0 bg-line-strong sm:block" aria-hidden="true" />
+
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-display text-[15px] font-semibold leading-tight text-foreground sm:text-base">
+              {sessionDetails.role} interview
+            </h1>
+            <div className="mt-1 flex items-center gap-1.5 overflow-hidden">
+              <span className={`${tone.badge} shrink-0`}>
+                <PersonaIcon className="h-3.5 w-3.5" />
+                {sessionDetails.style}
+              </span>
+              <span className={`${difficultyClasses(sessionDetails.difficulty).badge} shrink-0 capitalize`}>
+                {sessionDetails.difficulty}
+              </span>
+              {isResuming && <span className="badge-neutral shrink-0">Resumed</span>}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <ClockIcon className="w-4 h-4" style={{ color: 'hsl(222 10% 60%)' }} />
-            <span className="text-sm font-mono" style={{ color: 'hsl(0 0% 100%)' }}>
-              {formatTime(elapsedTime)}
+
+          <div className="hidden items-center gap-3 lg:flex">
+            <QuestionProgress
+              current={currentQuestionNumber}
+              total={totalQuestions}
+              complete={interviewComplete}
+              progress={progress}
+              className="w-36"
+            />
+            <span className="whitespace-nowrap text-sm text-muted">
+              Question <span className="font-medium text-foreground">{currentQuestionNumber}</span> of {totalQuestions}
             </span>
           </div>
+          <span className="hidden h-8 w-px shrink-0 bg-line lg:block" aria-hidden="true" />
+          <div className="hidden lg:block">{timer}</div>
+
+          <button
+            type="button"
+            onClick={toggleAudio}
+            className={`btn-icon ${audioEnabled ? '' : 'border border-coral/30 bg-coral/10 text-coral hover:bg-coral/15 hover:text-coral'}`}
+            aria-label={audioEnabled ? 'Mute voice' : 'Unmute voice'}
+            title={audioEnabled ? 'Mute voice' : 'Unmute voice'}
+          >
+            {audioEnabled ? <SpeakerWaveIcon className="h-5 w-5" /> : <SpeakerXMarkIcon className="h-5 w-5" />}
+          </button>
+          <button type="button" onClick={handleEndInterview} className="btn-secondary shrink-0 px-3 sm:px-4" aria-label="End interview">
+            <PhoneXMarkIcon className="h-[18px] w-[18px] text-coral" />
+            <span className="hidden sm:inline">End interview</span>
+          </button>
         </div>
-      </div>
 
-      {/* Progress Bar */}
-      <div className="h-0.5" style={{ backgroundColor: 'hsl(222 20% 15%)' }}>
-        <motion.div
-          className="h-full"
-          style={{ background: `linear-gradient(to right, ${getPersonalityColor().split(' ')[1]}, ${getPersonalityColor().split(' ')[3]})` }}
-          initial={{ width: 0 }}
-          animate={{ width: `${progress}%` }}
-          transition={{ duration: 0.5 }}
-        />
-      </div>
+        {/* Progress row on small screens */}
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 pb-3 sm:px-6 lg:hidden">
+          <QuestionProgress
+            current={currentQuestionNumber}
+            total={totalQuestions}
+            complete={interviewComplete}
+            progress={progress}
+            className="flex-1"
+          />
+          <span className="whitespace-nowrap text-xs text-muted">
+            Question <span className="font-medium text-foreground">{currentQuestionNumber}</span> of {totalQuestions}
+          </span>
+          {timer}
+        </div>
+      </header>
 
-      {/* Main Area */}
-      <div className="flex h-[calc(100vh-48px)]">
-        {/* Interview Area */}
-        <div className={`flex-1 flex flex-col p-4 sm:p-6 transition-all duration-300 ${showChat ? 'md:mr-[340px]' : ''}`}>
-          {/* Video Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1 min-h-0">
-            {/* AI Interviewer Card */}
-            <motion.div
-              className="rounded-2xl p-6 relative overflow-hidden"
-              style={{ backgroundColor: 'hsl(222 25% 10%)' }}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <AvatarParticle delay={0} size={40} x="10%" y="20%" />
-              <AvatarParticle delay={0.5} size={30} x="70%" y="60%" />
-              <AvatarParticle delay={1} size={50} x="80%" y="10%" />
-              <AvatarParticle delay={1.5} size={25} x="20%" y="80%" />
-
-              <div className="relative z-10 mb-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-medium" style={{ color: 'hsl(0 0% 100%)' }}>
-                    AI Interviewer ({sessionDetails.style})
-                  </h3>
-                  <div className="px-3 py-1 rounded-full text-xs font-medium"
-                    style={{
-                      backgroundColor: 'hsl(189 95% 50% / 0.1)',
-                      color: 'hsl(189 95% 50%)'
-                    }}>
-                    {isLoading ? "Loading..." : interviewComplete ? "Complete" : speaking ? "Speaking..." : "Active"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="relative z-10 flex flex-col items-center justify-center h-full">
-                <div className="relative">
-                  <motion.div
-                    className="absolute inset-0 rounded-full border-2"
-                    style={{
-                      width: '200px',
-                      height: '200px',
-                      borderColor: `hsl(189 95% 50% / 0.2)`,
-                      left: '-50px',
-                      top: '-50px'
-                    }}
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-                  />
-                  <motion.div
-                    className="absolute inset-0 rounded-full border-2"
-                    style={{
-                      width: '240px',
-                      height: '240px',
-                      borderColor: `hsl(217 91% 60% / 0.2)`,
-                      left: '-70px',
-                      top: '-70px'
-                    }}
-                    animate={{ rotate: -360 }}
-                    transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
-                  />
-
-                  <motion.div
-                    className="relative w-24 h-24 rounded-full flex items-center justify-center"
-                    style={{
-                      background: `linear-gradient(135deg, ${getPersonalityColor().split(' ')[1]}, ${getPersonalityColor().split(' ')[3]})`,
-                      boxShadow: '0 0 40px hsl(189 95% 50% / 0.5)'
-                    }}
-                    animate={{
-                      boxShadow: [
-                        '0 0 40px hsl(189 95% 50% / 0.5)',
-                        '0 0 60px hsl(189 95% 50% / 0.8)',
-                        '0 0 40px hsl(189 95% 50% / 0.5)'
-                      ]
-                    }}
-                    transition={{ duration: 2, repeat: Infinity }}
-                  >
-                    <CpuChipIcon className="w-12 h-12 text-white" />
-                  </motion.div>
-                </div>
-
-                <div className="mt-8">
-                  <VoiceWave active={speaking || (!interviewComplete && !isLoading && !isSubmitting)} color="bg-cyan-500" />
-                </div>
-                
-                {speaking && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="mt-4 text-xs text-cyan-400"
-                  >
-                    Speaking with ElevenLabs...
-                  </motion.div>
-                )}
-              </div>
-            </motion.div>
-
-            {/* User Camera Card */}
-            <motion.div
-              className="rounded-2xl p-6 relative overflow-hidden"
-              style={{ backgroundColor: 'hsl(222 25% 10%)' }}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-            >
-              <div className="relative z-10 mb-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-medium" style={{ color: 'hsl(0 0% 100%)' }}>
-                    Your Camera
-                  </h3>
-                  <div className="flex items-center gap-2">
-                    {isVideoOn ? (
-                      <VideoCameraIcon className="w-5 h-5" style={{ color: 'hsl(189 95% 50%)' }} />
-                    ) : (
-                      <VideoCameraSlashIcon className="w-5 h-5" style={{ color: 'hsl(0 80% 60%)' }} />
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="relative z-10 flex flex-col items-center justify-center h-full">
-                {isVideoOn ? (
-                  <div className="w-full h-full rounded-xl overflow-hidden"
-                    style={{ backgroundColor: 'hsl(222 20% 15%)' }}>
-                    <div className="flex items-center justify-center h-full">
-                      <UserCircleIcon className="w-32 h-32" style={{ color: 'hsl(222 10% 60%)' }} />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-center">
-                    <VideoCameraSlashIcon className="w-16 h-16 mx-auto mb-4" style={{ color: 'hsl(222 10% 60%)' }} />
-                    <p className="text-sm" style={{ color: 'hsl(222 10% 60%)' }}>
-                      Camera is off
+      <div className="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
+        <div className="mx-auto grid w-full max-w-7xl gap-5 px-4 py-5 sm:px-6 lg:h-full lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:py-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+          {/* Conversation log — earlier turns first on small screens, right column on desktop */}
+          <aside
+            aria-label="Conversation log"
+            className={`${answeredTurns.length > 0 ? 'flex' : 'hidden'} min-h-0 flex-col lg:col-start-2 lg:flex ${
+              hasFeedbackSlot ? 'lg:row-start-2' : 'lg:row-span-2 lg:row-start-1'
+            }`}
+          >
+            <div className={`card flex min-h-0 flex-col overflow-hidden ${showChat ? 'lg:flex-1' : ''}`}>
+              <div className={`flex shrink-0 items-center justify-between gap-3 py-3 pl-5 pr-3 ${showChat ? 'border-b border-line' : ''}`}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                    <ChatBubbleLeftRightIcon className="h-[18px] w-[18px]" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="section-title text-base leading-tight">Conversation log</h2>
+                    <p className="text-xs text-subtle">
+                      {answeredTurns.length} of {totalQuestions} answered
                     </p>
                   </div>
-                )}
-              </div>
-            </motion.div>
-          </div>
-
-          {/* Current Question */}
-          <motion.div
-            className="mt-4 p-3 rounded-xl flex-shrink-0"
-            style={{ backgroundColor: 'hsl(222 25% 10%)' }}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-          >
-            <div className="flex items-start gap-3">
-              <ChatBubbleLeftRightIcon className="w-5 h-5 mt-0.5 flex-shrink-0" style={{ color: 'hsl(189 95% 50%)' }} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between mb-1">
-                  <p className="text-xs" style={{ color: 'hsl(222 10% 60%)' }}>
-                    Current Question
-                  </p>
-                  {currentQuestionText && !interviewComplete && (
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={replayQuestion}
-                      disabled={speaking}
-                      className="p-1 rounded-lg hover:bg-white/10 transition disabled:opacity-50"
-                      title="Replay question"
-                    >
-                      {speaking ? (
-                        <div className="w-3 h-3 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <SpeakerWaveIcon className="w-3 h-3 text-cyan-400" />
-                      )}
-                    </motion.button>
-                  )}
                 </div>
-                <p className="text-sm leading-relaxed" style={{ color: 'hsl(0 0% 100%)' }}>
-                  {isLoading ? "Loading your first question..." : currentQuestionText || "Interview complete!"}
-                </p>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Controls */}
-          <div className="mt-4 flex items-center justify-center gap-3 flex-shrink-0">
-            <motion.button
-              onClick={toggleVoiceRecognition}
-              disabled={!voiceSupported || interviewComplete || isSubmitting}
-              className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 relative"
-              style={{
-                backgroundColor: isListening ? 'hsl(0 80% 60%)' : 'hsl(222 25% 10%)',
-                color: 'hsl(0 0% 100%)',
-                opacity: voiceSupported && !interviewComplete ? 1 : 0.5,
-                cursor: voiceSupported && !interviewComplete ? 'pointer' : 'not-allowed'
-              }}
-              whileHover={{ scale: voiceSupported && !interviewComplete ? 1.1 : 1 }}
-              whileTap={{ scale: voiceSupported && !interviewComplete ? 0.95 : 1 }}
-            >
-              <MicrophoneIcon className="w-5 h-5" />
-              {isListening && (
-                <motion.div
-                  className="absolute -top-1 -right-1 w-3 h-3 rounded-full"
-                  style={{ backgroundColor: 'hsl(0 80% 60%)' }}
-                  animate={{ opacity: [1, 0.3, 1] }}
-                  transition={{ duration: 1, repeat: Infinity }}
-                />
-              )}
-            </motion.button>
-
-            <motion.button
-              onClick={() => setIsVideoOn(!isVideoOn)}
-              className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200"
-              style={{
-                backgroundColor: isVideoOn ? 'hsl(222 25% 10%)' : 'hsl(0 80% 60%)',
-                color: 'hsl(0 0% 100%)'
-              }}
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              {isVideoOn ? <VideoCameraIcon className="w-5 h-5" /> : <VideoCameraSlashIcon className="w-5 h-5" />}
-            </motion.button>
-
-            <motion.button
-              className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200"
-              style={{
-                backgroundColor: 'hsl(222 25% 10%)',
-                color: 'hsl(0 0% 100%)'
-              }}
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              <ComputerDesktopIcon className="w-5 h-5" />
-            </motion.button>
-
-            <motion.button
-              onClick={handleEndInterview}
-              className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200"
-              style={{
-                backgroundColor: 'hsl(0 80% 60%)',
-                color: 'hsl(0 0% 100%)'
-              }}
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              <PhoneXMarkIcon className="w-5 h-5" />
-            </motion.button>
-          </div>
-        </div>
-
-        {/* Chat Sidebar - same as before */}
-        <AnimatePresence>
-          {showChat && (
-            <motion.div
-              className="fixed right-0 top-12 h-[calc(100vh-48px)] w-full md:w-[340px] border-l flex flex-col"
-              style={{
-                backgroundColor: 'hsl(222 25% 10%)',
-                borderColor: 'hsl(222 20% 15%)'
-              }}
-              initial={{ x: 340 }}
-              animate={{ x: 0 }}
-              exit={{ x: 340 }}
-              transition={{ type: "spring", damping: 20 }}
-            >
-              <div className="p-4 border-b flex items-center justify-between" style={{ borderColor: 'hsl(222 20% 15%)' }}>
-                <h3 className="font-medium" style={{ color: 'hsl(0 0% 100%)' }}>
-                  Conversation Log
-                </h3>
                 <button
-                  onClick={() => setShowChat(false)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 hover:opacity-70"
-                  style={{ backgroundColor: 'hsl(222 30% 6%)', color: 'hsl(222 10% 60%)' }}
+                  type="button"
+                  onClick={() => setShowChat(!showChat)}
+                  aria-expanded={showChat}
+                  aria-controls="conversation-log"
+                  className="btn-ghost shrink-0 px-3"
                 >
-                  <ChevronRightIcon className="w-5 h-5" />
+                  {showChat ? 'Hide' : 'Show'}
+                  <ChevronDownIcon className={`h-4 w-4 transition-transform duration-200 ${showChat ? 'rotate-180' : ''}`} />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
-                {messages.length === 0 && !isLoading && (
-                  <div className="text-center text-gray-400 py-8">
-                    {isResuming ? "Loading your interview..." : "Click start to begin your interview"}
-                  </div>
-                )}
-                {isLoading && messages.length === 0 && (
-                  <div className="text-center text-gray-400 py-8">
-                    Loading your interview...
-                  </div>
-                )}
-                {messages.map((message, index) => (
-                  <motion.div
-                    key={index}
-                    className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.05 }}
-                  >
-                    <div
-                      className={`max-w-[80%] p-3 rounded-lg ${
-                        message.role === 'user' ? 'rounded-br-none' : 'rounded-bl-none'
-                      } ${message.isThinking ? 'opacity-70' : ''}`}
-                      style={{
-                        backgroundColor: message.role === 'user'
-                          ? 'hsl(217 91% 60% / 0.2)'
-                          : 'hsl(222 30% 6%)',
-                        color: 'hsl(0 0% 100%)'
-                      }}
-                    >
-                      <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                        {message.isThinking ? (
-                          <span className="flex items-center gap-1">
-                            Thinking<span className="animate-pulse">.</span><span className="animate-pulse delay-100">.</span><span className="animate-pulse delay-200">.</span>
-                          </span>
-                        ) : (
-                          message.text
-                        )}
+              <div id="conversation-log" className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
+                {showChat && (
+                  <div className="flex flex-col p-3 sm:p-4 lg:min-h-full">
+                    {isLoading && messages.length === 0 ? (
+                      <div className="flex items-center justify-center gap-3 py-10 text-sm text-subtle lg:flex-1">
+                        <Spinner className="h-4 w-4" />
+                        Loading your interview...
+                      </div>
+                    ) : messages.length === 0 ? (
+                      <p className="py-10 text-center text-sm text-subtle">
+                        {isResuming ? 'Loading your interview...' : 'Click start to begin your interview'}
                       </p>
-                      {message.timestamp && !message.isThinking && (
-                        <p className="text-xs mt-1 opacity-50">{message.timestamp}</p>
+                    ) : answeredTurns.length === 0 ? (
+                      <EmptyState
+                        icon={ChatBubbleLeftRightIcon}
+                        title="No answers yet"
+                        body="Your answers and their feedback will show up here."
+                        className="py-10 lg:flex-1 lg:justify-center"
+                      />
+                    ) : (
+                      <ol className="space-y-2">
+                        {answeredTurns.map((turn) => (
+                          <HistoryItem key={turn.number} turn={turn} />
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                )}
+                {/* -1px scroll margin: on small screens the page scroll stops just past the log card's bottom border */}
+                <div ref={chatEndRef} className="-scroll-mt-px" />
+              </div>
+            </div>
+          </aside>
+
+          {/* Evaluation / latest feedback — after the log on small screens, top of the right column on desktop */}
+          {hasFeedbackSlot && (
+            <div className="flex min-h-0 flex-col lg:col-start-2 lg:row-start-1 lg:max-h-[56vh]">
+              {isEvaluating ? (
+                <EvaluatingCard turn={currentTurn} />
+              ) : (
+                <FeedbackCard
+                  turn={latestFeedbackTurn}
+                  nextComing={!interviewComplete && latestFeedbackTurn === currentTurn}
+                />
+              )}
+            </div>
+          )}
+
+          {/* Stage */}
+          <main className="custom-scrollbar flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:-m-1 lg:min-h-0 lg:gap-6 lg:overflow-y-auto lg:p-1">
+            {interviewComplete ? (
+              <CompletionCard role={sessionDetails.role} completion={completion} />
+            ) : (
+              <>
+                {/* Current question */}
+                <motion.section {...fadeUp} className="card-raised shrink-0 overflow-hidden rounded-3xl" aria-labelledby="current-question-label">
+                  <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tone.soft} ${tone.text}`}>
+                      <PersonaIcon className="h-[18px] w-[18px]" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold leading-tight text-foreground">{persona.name}</p>
+                      <p className="truncate text-xs text-subtle">
+                        {persona.role ? `${persona.role} · ` : ''}AI interviewer
+                      </p>
+                    </div>
+                    <span className={`${interviewerBadge} shrink-0`}>
+                      {isLoading ? (
+                        <span className="h-1.5 w-1.5 rounded-full bg-subtle" />
+                      ) : (
+                        <span className={`h-1.5 w-1.5 rounded-full ${speaking ? 'animate-pulse bg-accent' : 'bg-good'}`} />
+                      )}
+                      {interviewerStatus}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-6 p-5 sm:p-6 md:flex-row md:items-center md:gap-8 md:p-8">
+                    <div className="flex items-center gap-4 md:w-44 md:shrink-0 md:flex-col md:gap-5">
+                      <InterviewerOrb speaking={speaking} className="h-20 w-20 md:h-32 md:w-32" />
+                      <div className="min-w-0 md:flex md:flex-col md:items-center">
+                        <VoiceBars active={speaking} className="h-7" />
+                        <p className="mt-2 text-xs font-medium text-subtle md:text-center">{voiceStatus}</p>
+                      </div>
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p id="current-question-label" className="eyebrow mb-3">
+                        Question {currentQuestionNumber} of {totalQuestions}
+                      </p>
+                      {isLoading ? (
+                        <div className="flex items-center gap-3">
+                          <Spinner className="h-5 w-5" />
+                          <p className="font-display text-xl font-semibold leading-snug tracking-[-0.02em] text-subtle sm:text-2xl">
+                            Loading your first question...
+                          </p>
+                        </div>
+                      ) : (
+                        <motion.p
+                          key={currentQuestionText}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.4, ease: EASE }}
+                          className="font-display text-xl font-semibold leading-snug tracking-[-0.02em] text-foreground sm:text-2xl xl:text-[1.7rem] xl:leading-[1.3]"
+                        >
+                          {currentQuestionText || 'Interview complete!'}
+                        </motion.p>
+                      )}
+
+                      {currentQuestionText && (
+                        <button
+                          type="button"
+                          onClick={replayQuestion}
+                          disabled={speaking}
+                          className="btn-secondary mt-6"
+                          title="Replay question"
+                        >
+                          {speaking ? <Spinner className="h-4 w-4" /> : <SpeakerWaveIcon className="h-4 w-4" />}
+                          Replay question
+                        </button>
                       )}
                     </div>
-                  </motion.div>
-                ))}
-                <div ref={chatEndRef} />
-              </div>
-
-              <div className="p-4 border-t" style={{ borderColor: 'hsl(222 20% 15%)' }}>
-                {!voiceSupported && (
-                  <div className="mb-3 p-2 rounded-lg flex items-start gap-2" style={{ backgroundColor: 'hsl(45 100% 50% / 0.1)', border: '1px solid hsl(45 100% 50% / 0.3)' }}>
-                    <ExclamationTriangleIcon className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'hsl(45 100% 50%)' }} />
-                    <p className="text-xs" style={{ color: 'hsl(45 100% 70%)' }}>
-                      Voice input requires Chrome, Edge (v79+), or Safari (v14.1+) with internet connection.
-                    </p>
                   </div>
-                )}
-                <div className="flex gap-2">
-                  <div className="flex-1 relative">
-                    <input
-                      type="text"
-                      value={displayText}
-                      onChange={(e) => {
-                        setInputText(e.target.value);
-                        if (isListening) {
-                          stopListening();
-                        }
-                      }}
-                      onKeyDown={handleKeyDown}
-                      disabled={interviewComplete || isSubmitting || isLoading}
-                      placeholder={interviewComplete ? "Interview complete" : (isListening ? "Listening..." : "Type or speak your answer...")}
-                      className="w-full px-4 py-2 rounded-lg text-sm outline-none transition-all duration-200"
-                      style={{
-                        backgroundColor: isListening ? 'hsl(0 80% 60% / 0.1)' : 'hsl(222 30% 6%)',
-                        color: 'hsl(0 0% 100%)',
-                        border: isListening ? '1px solid hsl(0 80% 60%)' : '1px solid hsl(222 20% 15%)',
-                        paddingRight: isListening ? '40px' : '16px',
-                        opacity: interviewComplete || isLoading ? 0.5 : 1,
-                        cursor: interviewComplete || isLoading ? 'not-allowed' : 'text'
-                      }}
-                    />
-                    {isListening && (
-                      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex gap-1">
-                        {[0, 1, 2].map((i) => (
-                          <motion.div
-                            key={i}
-                            className="w-1 rounded-full"
-                            style={{ backgroundColor: 'hsl(0 80% 60%)' }}
-                            animate={{
-                              height: [4, 12, 4]
-                            }}
-                            transition={{
-                              duration: 0.6,
-                              repeat: Infinity,
-                              delay: i * 0.15,
-                              ease: "easeInOut"
-                            }}
-                          />
-                        ))}
+                </motion.section>
+
+                {/* Answer composer */}
+                <motion.section {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.06 }} className="card shrink-0 p-4 sm:p-6">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
+                          isVideoOn ? 'border-line-strong bg-surface-3 text-muted' : 'border-coral/30 bg-coral/10 text-coral'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {isVideoOn ? <UserCircleIcon className="h-5 w-5" /> : <VideoCameraSlashIcon className="h-4 w-4" />}
+                      </span>
+                      <div className="min-w-0">
+                        <label htmlFor="answer-input" className="section-title block text-base leading-tight">
+                          Your answer
+                        </label>
+                        <p className="text-xs text-subtle">{isVideoOn ? 'Camera on' : 'Camera is off'}</p>
                       </div>
+                    </div>
+                    {isListening && (
+                      <span className="badge-coral shrink-0">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-coral" />
+                        Listening…
+                      </span>
                     )}
                   </div>
-                  <motion.button
-                    onClick={toggleVoiceRecognition}
-                    disabled={!voiceSupported || interviewComplete || isSubmitting || isLoading}
-                    className="w-10 h-10 rounded-lg flex items-center justify-center relative"
-                    style={{
-                      backgroundColor: isListening ? 'hsl(0 80% 60%)' : 'hsl(222 25% 10%)',
-                      color: 'hsl(0 0% 100%)',
-                      opacity: voiceSupported && !interviewComplete && !isLoading ? 1 : 0.5,
-                      cursor: voiceSupported && !interviewComplete && !isLoading ? 'pointer' : 'not-allowed'
-                    }}
-                    whileHover={{ scale: voiceSupported && !interviewComplete && !isLoading ? 1.05 : 1 }}
-                    whileTap={{ scale: voiceSupported && !interviewComplete && !isLoading ? 0.95 : 1 }}
-                  >
-                    <MicrophoneIcon className="w-5 h-5" />
-                  </motion.button>
-                  <motion.button
-                    onClick={handleSend}
-                    disabled={!displayText.trim() || interviewComplete || isSubmitting || isLoading}
-                    className="w-10 h-10 rounded-lg flex items-center justify-center"
-                    style={{
-                      background: displayText.trim() && !interviewComplete && !isSubmitting && !isLoading
-                        ? `linear-gradient(135deg, ${getPersonalityColor().split(' ')[1]}, ${getPersonalityColor().split(' ')[3]})`
-                        : 'hsl(222 25% 10%)',
-                      color: 'hsl(0 0% 100%)',
-                      opacity: displayText.trim() && !interviewComplete && !isSubmitting && !isLoading ? 1 : 0.5,
-                      cursor: displayText.trim() && !interviewComplete && !isSubmitting && !isLoading ? 'pointer' : 'not-allowed'
-                    }}
-                    whileHover={{ scale: displayText.trim() && !interviewComplete && !isSubmitting && !isLoading ? 1.05 : 1 }}
-                    whileTap={{ scale: displayText.trim() && !interviewComplete && !isSubmitting && !isLoading ? 0.95 : 1 }}
-                  >
-                    {isSubmitting ? (
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    ) : (
-                      <PaperAirplaneIcon className="w-5 h-5" />
-                    )}
-                  </motion.button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
-        {/* Chat Toggle Button */}
-        <AnimatePresence>
-          {!showChat && (
-            <motion.button
-              onClick={() => setShowChat(true)}
-              className="fixed right-6 bottom-6 w-14 h-14 rounded-full flex items-center justify-center shadow-xl"
-              style={{
-                background: `linear-gradient(135deg, ${getPersonalityColor().split(' ')[1]}, ${getPersonalityColor().split(' ')[3]})`,
-                color: 'hsl(0 0% 100%)'
-              }}
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0, opacity: 0 }}
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              <ChatBubbleLeftRightIcon className="w-6 h-6" />
-            </motion.button>
-          )}
-        </AnimatePresence>
+                  {submitError && (
+                    <div role="alert" className={`${ERROR_BOX} mb-4`}>
+                      <ExclamationTriangleIcon className="mt-0.5 h-5 w-5 shrink-0" />
+                      <p>{submitError}</p>
+                    </div>
+                  )}
 
-        {/* Voice Listening Indicator */}
-        <AnimatePresence>
-          {isListening && (
-            <motion.div
-              className="fixed top-20 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full flex items-center gap-3 shadow-xl z-50"
-              style={{
-                backgroundColor: 'hsl(0 80% 60%)',
-                color: 'hsl(0 0% 100%)'
-              }}
-              initial={{ y: -100, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -100, opacity: 0 }}
-            >
-              <motion.div
-                className="w-3 h-3 rounded-full bg-white"
-                animate={{ opacity: [1, 0.3, 1] }}
-                transition={{ duration: 1.5, repeat: Infinity }}
-              />
-              <span className="text-sm font-medium">Listening...</span>
-              <div className="flex gap-1 ml-2">
-                {[0, 1, 2, 3].map((i) => (
-                  <motion.div
-                    key={i}
-                    className="w-1 bg-white rounded-full"
-                    animate={{
-                      height: [4, 12, 4]
+                  {!voiceSupported && (
+                    <div className={`${WARNING_BOX} mb-4`}>
+                      <ExclamationTriangleIcon className="mt-0.5 h-5 w-5 shrink-0" />
+                      <p>Voice input requires Chrome, Edge (v79+), or Safari (v14.1+) with internet connection.</p>
+                    </div>
+                  )}
+
+                  <textarea
+                    id="answer-input"
+                    rows={5}
+                    value={displayText}
+                    onChange={(e) => {
+                      setInputText(e.target.value);
+                      if (isListening) {
+                        stopListening();
+                      }
                     }}
-                    transition={{
-                      duration: 0.6,
-                      repeat: Infinity,
-                      delay: i * 0.1,
-                      ease: "easeInOut"
-                    }}
+                    onKeyDown={handleKeyDown}
+                    disabled={interviewComplete || isSubmitting || isLoading}
+                    placeholder={interviewComplete ? 'Interview complete' : (isListening ? 'Listening…' : 'Type or speak your answer…')}
+                    className={`input custom-scrollbar min-h-[140px] resize-none text-base leading-relaxed ${
+                      isListening ? 'border-coral/50 hover:border-coral/50 focus:border-coral/60 focus:ring-coral/15' : ''
+                    }`}
                   />
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
-        {/* Submitting Indicator */}
-        <AnimatePresence>
-          {isSubmitting && !isListening && (
-            <motion.div
-              className="fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full flex items-center gap-2 shadow-xl z-50"
-              style={{
-                backgroundColor: 'hsl(217 91% 60%)',
-                color: 'hsl(0 0% 100%)'
-              }}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 20 }}
-            >
-              <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              <span className="text-xs font-medium">Analyzing your answer...</span>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={toggleVoiceRecognition}
+                      disabled={micDisabled}
+                      aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
+                      title={isListening ? 'Stop voice input' : 'Start voice input'}
+                      className={`relative grid h-14 w-14 shrink-0 place-items-center rounded-full transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40 ${
+                        isListening
+                          ? 'bg-coral text-background'
+                          : 'border border-line-strong bg-surface-3 text-foreground hover:border-accent/40 hover:text-accent'
+                      }`}
+                    >
+                      {isListening && <span aria-hidden="true" className="absolute inset-0 animate-pulse-ring rounded-full bg-coral/40" />}
+                      <MicrophoneIcon className="relative h-6 w-6" />
+                    </button>
 
-        {/* Error Toast */}
-        <AnimatePresence>
-          {showError && voiceError && (
-            <motion.div
-              className="fixed top-20 right-6 px-6 py-4 rounded-xl flex items-start gap-3 shadow-xl z-50 max-w-md"
-              style={{
-                backgroundColor: 'hsl(0 80% 60%)',
-                color: 'hsl(0 0% 100%)'
-              }}
-              initial={{ x: 400, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 400, opacity: 0 }}
-            >
-              <ExclamationTriangleIcon className="w-5 h-5 flex-shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="text-sm font-medium mb-1">Voice Recognition Error</p>
-                <p className="text-xs opacity-90">{voiceError}</p>
-              </div>
-              <button
-                onClick={() => setShowError(false)}
-                className="text-white/70 hover:text-white transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                    <button
+                      type="button"
+                      onClick={() => setIsVideoOn(!isVideoOn)}
+                      aria-label={isVideoOn ? 'Turn camera off' : 'Turn camera on'}
+                      title={isVideoOn ? 'Turn camera off' : 'Turn camera on'}
+                      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors duration-200 ${
+                        isVideoOn
+                          ? 'border-line bg-white/[0.03] text-muted hover:border-line-strong hover:text-foreground'
+                          : 'border-coral/30 bg-coral/10 text-coral hover:bg-coral/15'
+                      }`}
+                    >
+                      {isVideoOn ? <VideoCameraIcon className="h-5 w-5" /> : <VideoCameraSlashIcon className="h-5 w-5" />}
+                    </button>
+
+                    <div className="min-w-0 flex-1 text-xs leading-snug">
+                      <p className="font-medium text-muted">
+                        {isListening ? 'Listening — tap the mic to stop' : voiceSupported ? 'Tap the mic to answer out loud' : 'Voice input unavailable'}
+                      </p>
+                      <p className="mt-0.5 tabular-nums text-subtle">
+                        {wordCount} {wordCount === 1 ? 'word' : 'words'} · {charCount} {charCount === 1 ? 'character' : 'characters'}
+                      </p>
+                    </div>
+
+                    <button type="button" onClick={handleSend} disabled={!canSend} className="btn-primary w-full sm:w-auto">
+                      {isSubmitting ? (
+                        <Spinner className="h-4 w-4" />
+                      ) : (
+                        <PaperAirplaneIcon className="h-4 w-4" />
+                      )}
+                      {isSubmitting ? 'Analyzing…' : 'Submit answer'}
+                    </button>
+                  </div>
+                  <p className="mt-4 hidden text-xs text-faint sm:block">
+                    Press <kbd className="rounded border border-line bg-white/[0.04] px-1 font-sans text-[11px] text-subtle">Enter</kbd> to submit ·{' '}
+                    <kbd className="rounded border border-line bg-white/[0.04] px-1 font-sans text-[11px] text-subtle">Shift</kbd> +{' '}
+                    <kbd className="rounded border border-line bg-white/[0.04] px-1 font-sans text-[11px] text-subtle">Enter</kbd> for a new line
+                  </p>
+                </motion.section>
+              </>
+            )}
+          </main>
+        </div>
       </div>
+
+      {/* Voice recognition error toast */}
+      <AnimatePresence>
+        {showError && voiceError && (
+          <motion.div
+            role="alert"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.25, ease: EASE }}
+            className="card-raised fixed inset-x-4 top-[7.5rem] z-50 flex items-start gap-3 border-coral/30 p-4 sm:left-auto sm:right-6 sm:w-[25rem] lg:top-20"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-coral/10 text-coral">
+              <ExclamationTriangleIcon className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <p className="text-sm font-semibold text-foreground">Voice recognition error</p>
+              <p className="mt-0.5 text-sm leading-relaxed text-muted">{voiceError}</p>
+            </div>
+            <button type="button" onClick={() => setShowError(false)} className="btn-icon -mr-2 -mt-2" aria-label="Dismiss voice error">
+              <XMarkIcon className="h-5 w-5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

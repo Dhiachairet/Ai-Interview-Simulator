@@ -1,24 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useConfirm } from '../context/DialogProvider';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { 
-  PhoneIcon,
+import {
   PhoneXMarkIcon,
   MicrophoneIcon,
   ChatBubbleLeftRightIcon,
-  UserCircleIcon,
   ClockIcon,
   ChevronLeftIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
-  SpeakerWaveIcon,
-  SpeakerXMarkIcon,
   UserIcon,
-  CpuChipIcon
+  XMarkIcon
 } from '@heroicons/react/24/outline';
 import vapiService from '../services/vapiService';
 import api from '../services/api';
+import { Logo, Spinner } from '../components/ui';
+import { personaFor, toneClasses } from '../constants/theme';
 
 const VapiCallSession = () => {
   const navigate = useNavigate();
@@ -305,314 +302,435 @@ const handleMessage = (msg) => {
       navigate('/interview-config');
     }
   };
-  
-  const getPersonalityColor = () => {
-    switch (sessionDetails.personality) {
-      case 'Strict Technical': return 'from-blue-500 to-cyan-500';
-      case 'Friendly HR': return 'from-green-500 to-emerald-500';
-      case 'Stress Tester': return 'from-red-500 to-orange-500';
-      case 'Theoretical Expert': return 'from-purple-500 to-violet-500';
-      default: return 'from-cyan-500 to-blue-500';
-    }
-  };
-  
+
+  const persona = personaFor(sessionDetails.personality);
+  const tone = toneClasses(persona.tone);
+  const PersonaIcon = persona.icon;
+
   const getStatusDisplay = () => {
     switch (callStatus) {
       case 'connecting':
-        return { text: 'Connecting...', color: 'text-yellow-400', bg: 'bg-yellow-500/20' };
+        return { text: 'Connecting…', badge: 'badge-amber', dot: 'animate-pulse bg-amber' };
       case 'active':
-        return { text: 'In Progress', color: 'text-green-400', bg: 'bg-green-500/20' };
+        return { text: 'Live', badge: 'badge-coral', dot: 'animate-pulse bg-coral' };
       case 'ended':
-        return { text: 'Completed', color: 'text-blue-400', bg: 'bg-blue-500/20' };
+        return { text: 'Completed', badge: 'badge-good', dot: 'bg-good' };
       case 'error':
-        return { text: 'Error', color: 'text-red-400', bg: 'bg-red-500/20' };
+        return { text: 'Error', badge: 'badge-coral', dot: 'bg-coral' };
       default:
-        return { text: 'Unknown', color: 'text-gray-400', bg: 'bg-gray-500/20' };
+        return { text: 'Unknown', badge: 'badge-neutral', dot: 'bg-subtle' };
     }
   };
-  
+
   const status = getStatusDisplay();
-  
+
+  // Display-only flags for the stage
+  const isLive = callStatus === 'active';
+  const aiTalking = isLive && isAiSpeaking;
+  const chatVisible = showChat && isLive;
+
+  let stageTitle = '';
+  let stageBody = '';
+  if (callStatus === 'connecting') {
+    stageTitle = 'Connecting to AI interviewer...';
+    stageBody = 'Speak naturally. The AI will listen and respond.';
+  } else if (isLive) {
+    stageTitle = 'Interview in progress';
+    stageBody = aiTalking
+      ? 'The AI interviewer is speaking. You can respond naturally.'
+      : isMuted
+        ? 'Your microphone is muted. Unmute when you are ready to answer.'
+        : 'Speak naturally. Your responses will appear in the live transcript.';
+  } else if (callStatus === 'ended') {
+    stageTitle = 'Interview complete';
+    stageBody = 'Redirecting to history...';
+  } else if (callStatus === 'error') {
+    stageTitle = 'Connection error';
+  }
+
+  const liveLabel = aiTalking ? 'Interviewer is speaking…' : isMuted ? 'Microphone muted' : 'Listening…';
+
+  // On phones the stage shrinks while the transcript is open so both fit on screen.
+  // On desktop the orb also scales with viewport height so short screens still fit.
+  const orbBox = chatVisible
+    ? 'h-24 w-24 sm:h-36 sm:w-36 lg:h-[min(11rem,20vh)] lg:w-[min(11rem,20vh)]'
+    : 'h-36 w-36 lg:h-[min(11rem,20vh)] lg:w-[min(11rem,20vh)]';
+
   return (
-    <div className="fixed inset-0 bg-[#0A0F1E] text-white flex flex-col overflow-hidden">
-      {/* Top Bar */}
-      <div className="h-12 border-b flex items-center px-3 sm:px-6" style={{ borderColor: 'hsl(222 20% 15%)' }}>
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <button
-            onClick={handleGoBack}
-            className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center transition-all duration-200 hover:opacity-70"
-            style={{ backgroundColor: 'hsl(222 25% 10%)', color: 'hsl(222 10% 60%)' }}
-          >
-            <ChevronLeftIcon className="w-5 h-5" />
-          </button>
+    <div className="fixed inset-0 flex flex-col overflow-hidden bg-background text-foreground">
+      <div aria-hidden="true" className="page-glow" />
+
+      {/* Top bar */}
+      <header className="relative z-10 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-background/80 px-2 backdrop-blur-xl sm:gap-3 sm:px-5">
+        <button
+          type="button"
+          onClick={handleGoBack}
+          className="btn-icon"
+          aria-label={isLive ? 'Leave interview' : 'Back to interview setup'}
+          title={isLive ? 'Leave interview' : 'Back'}
+        >
+          <ChevronLeftIcon className="h-5 w-5" />
+        </button>
+        <Logo compact className="hidden sm:inline-flex lg:hidden" />
+        <Logo className="hidden lg:inline-flex" />
+        <span className="hidden h-6 w-px shrink-0 bg-line-strong sm:block" aria-hidden="true" />
+
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className={`${tone.badge} hidden shrink-0 md:inline-flex`}>
+            <PersonaIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            {sessionDetails.personality}
+          </span>
           <div className="min-w-0">
-            <h1 className="text-sm font-medium truncate" style={{ color: 'hsl(0 0% 100%)' }}>
+            <h1 className="truncate font-sans text-sm font-semibold text-foreground">
               {sessionDetails.jobRole} Interview
             </h1>
-            <p className="text-xs truncate" style={{ color: 'hsl(222 10% 50%)' }}>
-              {sessionDetails.personality} • {sessionDetails.difficulty}
+            <p className="truncate text-xs text-subtle">
+              <span className="md:hidden">{sessionDetails.personality} · </span>
+              <span className="capitalize">{sessionDetails.difficulty}</span>
+              <span className="hidden md:inline"> difficulty</span>
             </p>
           </div>
         </div>
 
-        <div className="ml-auto flex items-center gap-2 sm:gap-4 shrink-0 pl-2">
-          <div className={`px-3 py-1 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>
+        <div className="flex shrink-0 items-center gap-2 pr-1 sm:gap-3 sm:pr-0">
+          <span className={status.badge}>
+            <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} aria-hidden="true" />
             {status.text}
-          </div>
-          <div className="flex items-center gap-2">
-            <ClockIcon className="w-4 h-4" style={{ color: 'hsl(222 10% 60%)' }} />
-            <span className="text-sm font-mono" style={{ color: 'hsl(0 0% 100%)' }}>
-              {formatTime(callDuration)}
-            </span>
-          </div>
+          </span>
+          <span
+            className="flex items-center gap-1.5 font-mono text-sm tabular-nums text-foreground"
+            aria-label={`Call duration ${formatTime(callDuration)}`}
+          >
+            <ClockIcon className="hidden h-4 w-4 text-subtle sm:block" aria-hidden="true" />
+            {formatTime(callDuration)}
+          </span>
         </div>
-      </div>
-      
-      {/* Main Content */}
-      <div className="flex-1 overflow-y-auto flex items-center justify-center p-4 sm:p-8">
-        <div className="max-w-4xl w-full">
-          <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-8 mb-6">
-            <div className="text-center mb-6">
-              <div className="inline-flex p-4 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 mb-4">
-                <UserCircleIcon className="h-12 w-12 text-white" />
-              </div>
-              <h2 className="text-2xl font-semibold mb-2">
-                {sessionDetails.personality} Interviewer
-              </h2>
-              <p className="text-gray-400 text-sm">
-                Speaking naturally • The AI will listen and respond
-              </p>
-            </div>
-            
-            <div className="bg-black/30 rounded-xl p-6 text-center">
-              {callStatus === 'connecting' && (
-                <div className="space-y-4">
-                  <div className="inline-block w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-                  <p className="text-gray-300">Connecting to AI interviewer...</p>
-                </div>
-              )}
-              
-              {callStatus === 'active' && (
-                <div className="space-y-4">
-                  <div className="flex justify-center gap-4">
-                    <motion.div
-                      className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center"
-                      animate={{ scale: [1, 1.1, 1] }}
-                      transition={{ duration: 1.5, repeat: Infinity }}
-                    >
-                      <PhoneIcon className="w-8 h-8 text-green-400" />
-                    </motion.div>
-                  </div>
-                  <p className="text-green-400 font-medium">Interview in Progress</p>
-                  <p className="text-gray-300">The AI interviewer is speaking. You can respond naturally.</p>
-                  <p className="text-xs text-gray-500 mt-2">Your responses will appear in the live transcript</p>
-                </div>
-              )}
-              
-              {callStatus === 'ended' && (
-                <div className="space-y-4">
-                  <CheckCircleIcon className="w-16 h-16 text-green-400 mx-auto" />
-                  <p className="text-green-400 font-medium">Interview Complete!</p>
-                  <p className="text-gray-300">Redirecting to history...</p>
-                </div>
-              )}
-              
-              {callStatus === 'error' && (
-                <div className="space-y-4">
-                  <ExclamationTriangleIcon className="w-16 h-16 text-red-400 mx-auto" />
-                  <p className="text-red-400 font-medium">Connection Error</p>
-                  <p className="text-gray-300">{errorMessage || 'Failed to connect.'}</p>
-                  <button
-                    onClick={() => navigate('/interview-config')}
-                    className="px-4 py-2 bg-blue-500 rounded-lg text-white hover:bg-blue-600 transition"
+      </header>
+
+      {/* Stage + transcript */}
+      <main className="custom-scrollbar relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 sm:gap-5 sm:p-5 lg:flex-row lg:gap-6 lg:overflow-hidden lg:p-6">
+        <section
+          aria-label="Interview call"
+          className={`card-raised relative flex flex-col overflow-hidden rounded-3xl ${
+            chatVisible ? 'shrink-0 lg:min-h-0 lg:flex-1' : 'w-full flex-1 lg:mx-auto lg:max-w-3xl'
+          }`}
+        >
+          <div aria-hidden="true" className="bg-grid pointer-events-none absolute inset-0" style={GRID_MASK} />
+
+          <div className="custom-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-6 sm:px-8 sm:py-10 lg:py-[min(2.5rem,3vh)]">
+            <div className="my-auto flex flex-col items-center text-center">
+              {/* Interviewer orb */}
+              <div className={`relative grid shrink-0 place-items-center ${orbBox}`}>
+                {aiTalking && (
+                  <>
+                    <span aria-hidden="true" className="absolute inset-0 animate-pulse-ring rounded-full bg-accent/20" />
+                    <span aria-hidden="true" className="absolute inset-0 animate-pulse-ring rounded-full bg-accent/20 [animation-delay:0.9s]" />
+                  </>
+                )}
+                {callStatus === 'connecting' && (
+                  <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute left-[8%] top-[8%] h-[84%] w-[84%] animate-spin">
+                    <circle cx="50" cy="50" r="49" fill="none" strokeWidth="2" vectorEffect="non-scaling-stroke" className="stroke-accent/15" />
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="49"
+                      fill="none"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeDasharray="70 238"
+                      vectorEffect="non-scaling-stroke"
+                      className="stroke-accent"
+                    />
+                  </svg>
+                )}
+                {isLive && (
+                  <span aria-hidden="true" className="absolute inset-[9%] rounded-full border border-accent/20" />
+                )}
+
+                {callStatus === 'ended' ? (
+                  <span className="relative grid h-[62%] w-[62%] place-items-center rounded-full bg-good/10 text-good ring-1 ring-inset ring-good/30">
+                    <CheckCircleIcon className="h-[45%] w-[45%]" />
+                  </span>
+                ) : callStatus === 'error' ? (
+                  <span className="relative grid h-[62%] w-[62%] place-items-center rounded-full bg-coral/10 text-coral ring-1 ring-inset ring-coral/30">
+                    <ExclamationTriangleIcon className="h-[45%] w-[45%]" />
+                  </span>
+                ) : (
+                  <span
+                    className={`relative grid h-[62%] w-[62%] place-items-center rounded-full bg-gradient-to-br from-[#5fe0a8] to-[#1f9e6b] transition-opacity duration-300 ${
+                      isLive ? 'shadow-glow' : 'opacity-60'
+                    }`}
                   >
-                    Return to Configuration
+                    {isLive && isMuted ? (
+                      <MicOffIcon className="h-[40%] w-[40%] text-accent-foreground" />
+                    ) : (
+                      <MicrophoneIcon className="h-[40%] w-[40%] text-accent-foreground" />
+                    )}
+                  </span>
+                )}
+              </div>
+
+              {/* Interviewer */}
+              <div className={`mt-5 items-center gap-2.5 sm:mt-7 lg:mt-[min(1.75rem,3vh)] ${chatVisible ? 'hidden sm:flex' : 'flex'}`}>
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tone.soft} ${tone.text}`}>
+                  <PersonaIcon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 text-left">
+                  <h2 className="truncate font-display text-base font-semibold leading-tight text-foreground sm:text-lg">
+                    {sessionDetails.personality} Interviewer
+                  </h2>
+                  {persona.role && <p className="text-xs text-subtle">{persona.role}</p>}
+                </div>
+              </div>
+
+              {/* Voice level */}
+              {isLive && (
+                <div className="mt-5 flex flex-col items-center gap-2 sm:mt-6 lg:mt-[min(1.5rem,2.5vh)]">
+                  <div className="flex h-8 items-center gap-1" aria-hidden="true">
+                    {VOICE_BARS.map((h, i) => (
+                      <span
+                        key={i}
+                        className={`w-1 origin-center rounded-full transition-colors duration-300 ${
+                          aiTalking ? 'animate-voice-bar bg-accent' : 'scale-y-[0.3] bg-accent/25'
+                        }`}
+                        style={{ height: `${h}%`, animationDelay: `${i * 60}ms` }}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-xs font-medium text-subtle">{liveLabel}</p>
+                </div>
+              )}
+
+              {/* Status */}
+              <div
+                role="status"
+                aria-live="polite"
+                className={`mt-5 max-w-md sm:mt-6 lg:mt-[min(1.5rem,2.5vh)] ${chatVisible ? 'sr-only sm:not-sr-only' : ''}`}
+              >
+                <p className="font-display text-lg font-semibold text-foreground sm:text-xl">{stageTitle}</p>
+                {stageBody && <p className="mt-1 text-sm leading-relaxed text-muted">{stageBody}</p>}
+              </div>
+
+              {callStatus === 'ended' && <Spinner className="mt-5 h-5 w-5" />}
+
+              {callStatus === 'error' && (
+                <div className="mt-5 flex w-full max-w-md flex-col items-center gap-4">
+                  <div className="w-full rounded-xl border border-coral/30 bg-coral/[0.08] px-4 py-3 text-sm text-coral">
+                    {errorMessage || 'Failed to connect.'}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/interview-config')}
+                    className="btn-primary"
+                  >
+                    Return to configuration
                   </button>
                 </div>
               )}
             </div>
           </div>
-          
-          {callStatus === 'active' && (
-            <div className="flex justify-center gap-4">
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+
+          {/* Call controls */}
+          {isLive && (
+            <div className="relative flex shrink-0 items-start justify-center gap-6 border-t border-line px-5 py-3 sm:gap-8 sm:py-4">
+              <ControlButton
+                label={isMuted ? 'Unmute' : 'Mute'}
+                ariaLabel={isMuted ? 'Unmute microphone' : 'Mute microphone'}
+                pressed={isMuted}
                 onClick={handleMuteToggle}
-                className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-200 ${
-                  isMuted ? 'bg-red-500 hover:bg-red-600' : 'bg-white/10 hover:bg-white/20'
-                }`}
+                className={
+                  isMuted
+                    ? 'border border-coral/40 bg-coral/10 text-coral hover:bg-coral/15'
+                    : 'border border-line-strong bg-surface-3 text-foreground hover:border-white/20 hover:bg-white/[0.08]'
+                }
               >
-                {isMuted ? (
-                  <SpeakerXMarkIcon className="w-6 h-6 text-white" />
-                ) : (
-                  <SpeakerWaveIcon className="w-6 h-6 text-white" />
-                )}
-              </motion.button>
-              
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+                {isMuted ? <MicOffIcon className="h-5 w-5" /> : <MicrophoneIcon className="h-5 w-5" />}
+              </ControlButton>
+              <ControlButton
+                label="End"
+                ariaLabel="End interview"
                 onClick={handleEndCall}
-                className="w-14 h-14 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center transition-all duration-200"
+                className="bg-coral text-background hover:bg-coral/90"
               >
-                <PhoneXMarkIcon className="w-6 h-6 text-white" />
-              </motion.button>
+                <PhoneXMarkIcon className="h-5 w-5" />
+              </ControlButton>
+              <ControlButton
+                label="Transcript"
+                ariaLabel={showChat ? 'Hide transcript' : 'Show transcript'}
+                pressed={showChat}
+                onClick={() => setShowChat(!showChat)}
+                className={
+                  showChat
+                    ? 'border border-accent/40 bg-accent/10 text-accent hover:bg-accent/15'
+                    : 'border border-line-strong bg-surface-3 text-foreground hover:border-white/20 hover:bg-white/[0.08]'
+                }
+              >
+                <ChatBubbleLeftRightIcon className="h-5 w-5" />
+              </ControlButton>
             </div>
           )}
-        </div>
-      </div>
-      
-      {/* Live Transcript Sidebar */}
-      <AnimatePresence>
-        {showChat && callStatus === 'active' && (
-          <motion.div
-            className="fixed right-0 top-12 h-[calc(100vh-48px)] w-full sm:w-[400px] border-l flex flex-col"
-            style={{ backgroundColor: 'hsl(222 25% 10%)', borderColor: 'hsl(222 20% 15%)' }}
-            initial={{ x: 400 }}
-            animate={{ x: 0 }}
-            exit={{ x: 400 }}
-            transition={{ type: "spring", damping: 20 }}
+        </section>
+
+        {/* Live transcript */}
+        {chatVisible && (
+          <aside
+            aria-label="Live transcript"
+            className="card flex min-h-[320px] flex-1 flex-col overflow-hidden lg:min-h-0 lg:w-[400px] lg:flex-none xl:w-[440px]"
           >
-            {/* Header */}
-            <div className="p-4 border-b" style={{ borderColor: 'hsl(222 20% 15%)' }}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <ChatBubbleLeftRightIcon className="h-5 w-5 text-blue-400" />
-                  <h3 className="font-semibold" style={{ color: 'hsl(0 0% 100%)' }}>
-                    Live Transcript
-                  </h3>
-                  {isAiSpeaking && (
-                    <span className="ml-2 px-2 py-0.5 rounded-full text-xs bg-green-500/20 text-green-400 animate-pulse">
-                      AI Speaking
-                    </span>
-                  )}
-                </div>
-                <button
-                  onClick={() => setShowChat(false)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 hover:opacity-70"
-                  style={{ backgroundColor: 'hsl(222 30% 6%)', color: 'hsl(222 10% 60%)' }}
-                >
-                  <ChevronLeftIcon className="w-5 h-5" />
-                </button>
+            <div className="flex items-center justify-between gap-3 border-b border-line py-2 pl-4 pr-2 sm:pl-5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <ChatBubbleLeftRightIcon className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                <h2 className="section-title truncate text-base">Live transcript</h2>
+                {isAiSpeaking && (
+                  <span className="badge-accent shrink-0">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+                    AI speaking
+                  </span>
+                )}
               </div>
+              <button
+                type="button"
+                onClick={() => setShowChat(false)}
+                className="btn-icon"
+                aria-label="Hide transcript"
+                title="Hide transcript"
+              >
+                <XMarkIcon className="h-5 w-5" />
+              </button>
             </div>
-            
-            {/* Transcript Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+
+            {/* Transcript messages */}
+            <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
               {transcripts.length === 0 && (
-                <div className="text-center py-12">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-white/10 flex items-center justify-center">
-                    <MicrophoneIcon className="h-8 w-8 text-gray-500" />
-                  </div>
-                  <p className="text-gray-500">Transcript will appear here...</p>
-                  <p className="text-xs text-gray-600 mt-2">Speak naturally and the conversation will appear</p>
+                <div className="flex h-full flex-col items-center justify-center px-4 py-8 text-center">
+                  <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
+                    <MicrophoneIcon className="h-6 w-6" />
+                  </span>
+                  <p className="font-medium text-foreground">Transcript will appear here...</p>
+                  <p className="mt-1 text-sm text-subtle">Speak naturally and the conversation will appear</p>
                 </div>
               )}
-              
-              {transcripts.map((item, index) => (
-                <motion.div
-                  key={index}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.03 }}
-                  className={`flex ${item.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div className={`max-w-[85%] ${item.role === 'user' ? 'order-2' : 'order-1'}`}>
-                    {/* Role badge */}
-                    <div className={`flex items-center gap-1.5 mb-1 ${item.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                      {item.role === 'assistant' ? (
-                        <>
-                          <div className="w-5 h-5 rounded-full bg-purple-500/20 flex items-center justify-center">
-                            <CpuChipIcon className="h-3 w-3 text-purple-400" />
-                          </div>
-                          <span className="text-xs text-purple-400 font-medium">AI Interviewer</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="text-xs text-blue-400 font-medium">You</span>
-                          <div className="w-5 h-5 rounded-full bg-blue-500/20 flex items-center justify-center">
-                            <UserIcon className="h-3 w-3 text-blue-400" />
-                          </div>
-                        </>
-                      )}
-                    </div>
-                    
-                    {/* Message bubble */}
-                    <div
-                      className={`p-3 rounded-2xl ${
-                        item.role === 'user' 
-                          ? 'bg-gradient-to-r from-blue-500/20 to-blue-600/10 rounded-tr-none'
-                          : 'bg-white/10 rounded-tl-none'
-                      } ${!item.isFinal ? 'opacity-70' : ''}`}
-                    >
-                      <p className="text-sm text-white whitespace-pre-wrap leading-relaxed">
-                        {item.text}
-                        {item.isPreview && (
-  <span className="inline-block ml-1 text-gray-400 text-xs">
-    <motion.span animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 1, repeat: Infinity }}>
-      ●
-    </motion.span>
-  </span>
-)}
+
+              {transcripts.map((item, index) => {
+                const isUser = item.role === 'user';
+                return (
+                  <div key={index} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+                    <div className="max-w-[88%]">
+                      <div className={`mb-1.5 flex items-center gap-1.5 ${isUser ? 'justify-end' : 'justify-start'}`}>
+                        {isUser ? (
+                          <>
+                            <span className="text-xs font-medium text-muted">You</span>
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent/10 text-accent">
+                              <UserIcon className="h-3 w-3" />
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className={`flex h-5 w-5 items-center justify-center rounded-md ${tone.soft} ${tone.text}`}>
+                              <PersonaIcon className="h-3 w-3" />
+                            </span>
+                            <span className="text-xs font-medium text-muted">AI Interviewer</span>
+                          </>
+                        )}
+                      </div>
+
+                      <div
+                        className={`px-4 py-2.5 text-sm ${
+                          isUser
+                            ? `rounded-2xl rounded-tr-md ring-1 ring-inset ${
+                                item.isFinal ? 'bg-accent/10 text-foreground ring-accent/25' : 'text-subtle ring-line'
+                              }`
+                            : `rounded-2xl rounded-tl-md border border-line bg-white/[0.03] ${
+                                item.isFinal ? 'text-foreground' : 'text-subtle'
+                              }`
+                        }`}
+                      >
+                        <p className="whitespace-pre-wrap leading-relaxed">
+                          {item.text}
+                          {item.isPreview && (
+                            <span
+                              className="ml-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-subtle align-middle"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </p>
+                      </div>
+
+                      <p className={`mt-1 text-[11px] tabular-nums text-faint ${isUser ? 'text-right' : 'text-left'}`}>
+                        {item.timestamp}
                       </p>
                     </div>
-                    
-                    {/* Timestamp */}
-                    <p className={`text-xs text-gray-500 mt-1 ${item.role === 'user' ? 'text-right' : 'text-left'}`}>
-                      {item.timestamp}
-                    </p>
                   </div>
-                </motion.div>
-              ))}
-              
-              {/* AI Speaking Indicator */}
+                );
+              })}
+
+              {/* AI speaking indicator */}
               {isAiSpeaking && transcripts.length > 0 && transcripts[transcripts.length - 1]?.role === 'assistant' && !transcripts[transcripts.length - 1]?.isFinal && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="flex justify-start"
-                >
-                  <div className="max-w-[85%]">
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-                      <span className="text-xs text-green-400">AI is typing...</span>
-                    </div>
-                  </div>
-                </motion.div>
+                <div className="flex items-center gap-2 text-xs font-medium text-subtle">
+                  <span className="flex items-center gap-1" aria-hidden="true">
+                    {[0, 1, 2].map((i) => (
+                      <span
+                        key={i}
+                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent"
+                        style={{ animationDelay: `${i * 150}ms` }}
+                      />
+                    ))}
+                  </span>
+                  AI is typing...
+                </div>
               )}
-              
+
               <div ref={chatEndRef} />
             </div>
-            
-            {/* Footer Stats */}
-            <div className="p-3 border-t" style={{ borderColor: 'hsl(222 20% 15%)', backgroundColor: 'hsl(222 25% 8%)' }}>
-              <div className="flex justify-between text-xs text-gray-500">
-                <span>{transcripts.filter(t => t.role === 'user').length} responses</span>
-                <span>{transcripts.filter(t => t.role === 'assistant').length} questions</span>
-                <span className="text-blue-400">Live</span>
-              </div>
+
+            {/* Footer stats */}
+            <div className="flex items-center justify-between gap-3 border-t border-line bg-white/[0.02] px-4 py-2.5 text-xs text-subtle sm:px-5">
+              <span className="tabular-nums">{transcripts.filter(t => t.role === 'user').length} responses</span>
+              <span className="tabular-nums">{transcripts.filter(t => t.role === 'assistant').length} questions</span>
+              <span className="flex items-center gap-1.5 font-medium text-coral">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-coral" aria-hidden="true" />
+                Live
+              </span>
             </div>
-          </motion.div>
+          </aside>
         )}
-      </AnimatePresence>
-      
-      {/* Chat Toggle Button */}
-      {!showChat && callStatus === 'active' && (
-        <motion.button
-          onClick={() => setShowChat(true)}
-          className="fixed right-6 bottom-6 w-12 h-12 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center shadow-xl"
-          initial={{ scale: 0, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0, opacity: 0 }}
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.95 }}
-        >
-          <ChatBubbleLeftRightIcon className="w-5 h-5 text-white" />
-        </motion.button>
-      )}
+      </main>
     </div>
   );
 };
+
+// Centre the dot grid on the orb instead of the top edge
+const GRID_MASK = {
+  WebkitMaskImage: 'radial-gradient(circle at 50% 40%, black 0%, transparent 55%)',
+  maskImage: 'radial-gradient(circle at 50% 40%, black 0%, transparent 55%)',
+};
+
+// Relative bar heights (%) for the voice visualiser
+const VOICE_BARS = [45, 80, 55, 100, 70, 40, 85, 60, 95, 65, 45, 90, 55, 75, 50, 85, 60, 40];
+
+// Round call-control button with a caption underneath
+const ControlButton = ({ label, ariaLabel, pressed, onClick, className, children }) => (
+  <div className="flex flex-col items-center gap-1.5">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      aria-pressed={pressed}
+      title={ariaLabel}
+      className={`grid h-12 w-12 place-items-center rounded-full transition-colors duration-200 active:translate-y-px sm:h-14 sm:w-14 ${className}`}
+    >
+      {children}
+    </button>
+    <span className="text-xs font-medium text-subtle" aria-hidden="true">{label}</span>
+  </div>
+);
+
+// Microphone with a slash, for the muted state
+const MicOffIcon = ({ className = 'h-5 w-5' }) => (
+  <span className={`relative inline-flex items-center justify-center ${className}`} aria-hidden="true">
+    <MicrophoneIcon className="h-full w-full" />
+    <span className="absolute left-1/2 top-1/2 h-[1.5px] w-[125%] -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded-full bg-current" />
+  </span>
+);
 
 export default VapiCallSession;

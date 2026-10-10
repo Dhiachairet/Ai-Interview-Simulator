@@ -20,19 +20,13 @@ import AdminUsers from './pages/admin/AdminUsers';
 import AdminInterviews from './pages/admin/AdminInterviews';
 import AdminVapiSettings from './pages/admin/AdminVapiSettings';
 import AdminJobRoles from './pages/admin/AdminJobRoles';
+import { FullPageLoader } from './components/ui';
 
 const AdminRoute = ({ children }) => {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div className="fixed inset-0 bg-[#0A0F1E] flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-gray-400 mt-4">Checking admin access...</p>
-        </div>
-      </div>
-    );
+    return <FullPageLoader label="Checking admin access…" />;
   }
 
   if (!user || user.role !== 'admin') {
